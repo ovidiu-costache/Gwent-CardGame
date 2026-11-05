@@ -1,0 +1,38 @@
+# Progres Tema 1
+
+## Etapa 1 — Scenă 2D independentă
+
+- Implementată pe ramura `feature/tema1`. Scena desenează un dreptunghi turcoaz într-un spațiu logic de 16 × 9.
+- Create `src/lab_m1/tema1/tema1.h`, `src/lab_m1/tema1/tema1.cpp`, `AGENTS.md` și acest fișier. Modificate `src/lab_m1/lab_list.h` și `src/main.cpp` pentru pornirea scenei.
+- CMake a regenerat soluția existentă, iar buildul Debug x64 a reușit. Studentul a verificat manual afișarea dreptunghiului și păstrarea proporțiilor la redimensionare.
+- După revizuirea comentariilor, buildul Debug x64 a reușit din nou. Codul de randare este identic în afara comentariilor.
+
+## Cerințe de bază rămase (150p)
+
+- [ ] **Etapa 2 · Tabla (20p)** — Două jumătăți, două pachete, mâna proprie jos cu fețele vizibile și mâna adversă sus cu spatele identic. Cărți colorate după tip, simbol geometric care indică și categoria, valoarea V reprezentată geometric în lateral.
+- [ ] **Etapa 3 · Aranjarea (20p)** — Ambele mâini pe câte un rând centrat, cu spațiere egală și ordinea păstrată. La orice schimbare, cărțile trec animat de la poziția curentă la cea nouă. Aplicăm aranjarea animată și pe ambele jumătăți ale tablei, cu toate cărțile vizibile.
+- [ ] **Etapa 4 · Împărțirea (15p)** — Ambele pachete distribuie la început numărul ales de cărți, orientativ zece. Fiecare carte pornește din pachet și se deplasează până în mână. Pe parcursul jocului de bază nu se mai extrag cărți.
+- [ ] **Etapa 5 · Drag & drop (35p)** — Test dreptunghiular la clic stâng pe o carte din mână și la eliberare. Cartea urmărește cursorul la mișcarea mouse-ului și se desenează deasupra scenei. Drop-ul în jumătatea proprie o plasează și declanșează aranjarea. Drop-ul invalid o readuce animat la poziția inițială.
+- [ ] **Etapa 6 · Adversarul (5p)** — După plasarea validă, alege aleator o carte din mână și o plasează pe jumătatea proprie, întâi cu spatele vizibil. Întoarcerea prin rotație se termină înainte de efecte.
+- [ ] **Etapele 7–8 · Efecte și UI (50p)** — Damage scade viața adversă, Heal reface viața proprie până la maxim, Shield absoarbe damage. Viața inițială și cea rămasă se afișează cu câte un dreptunghi per unitate, cu scutul separat. Dintre temporare, planul propune Scorch, Clear Weather și Frost Weather. După ambele plasări se rezolvă și cărțile încă active din turele trecute. Temporarele pierd o unitate de V după aplicare, iar orice carte cu V ajuns la zero se elimină.
+- [ ] **Etapa 9 · Finalul (5p)** — Jocul se oprește la viață zero, cu remiză dacă ambele vieți ajung simultan la zero. Când ambele mâini sunt goale, câștigă viața mai mare. Propunem remiză dacă viețile sunt egale.
+
+Ordinea oficială este **Scorch → Spion → Clear Weather → Frost Weather → War Horn → Shield → Damage → Heal**. În jocul de bază se parcurg fazele tipurilor alese, păstrându-le ordinea.
+
+## Avansate (75p) și bonusuri
+
+- [ ] **Lane-uri (25p)** — Melee, ranged și siege în fiecare jumătate, cu evidențiere la drag, validarea plasării și vreme specifică. Frost pentru melee, Ceață pentru ranged, Rain pentru siege.
+- [ ] **Cărți suplimentare (20p)** — Momeală și Medic, plus cele două temporare rămase, Spion și War Horn.
+- [ ] **Lideri (15p) și selecție (5p)** — Meniu cu forme distincte, evidențiere prin contur mărit și al doilea clic pentru pornire. Liderul advers este aleator. Abilitatea se activează prin clic o dată pe meci, apoi liderul devine gri.
+- [ ] **Runde (10p)** — Două victorii din cel mult trei runde, cu două cristale per jucător. Viața se resetează, tabla se golește, mâinile se păstrează. Zece cărți la început și câte una nouă în rundele 2 și 3.
+
+Exemplele de bonus Gwent sunt construirea pachetului într-un meniu și alegerea inteligentă a mutării adverse. Rămân în afara planului de bază.
+
+## Riscuri de clarificat înainte de implementare
+
+- La drag, folosim transformarea inversă a viewportului pentru cursor și verificăm coordonatele după resize și la DPI diferit. Cartea trasă trebuie să rămână deasupra celorlalte.
+- Stabilim când expiră scutul neconsumat, cum se rezolvă două efecte de același tip, ce se întâmplă cu Frost anulat de Clear și dacă o temporară anulată de Scorch pierde V. Scorch țintește cartea adversă jucată în tura curentă dacă valoarea ei este cel puțin V. Frost reduce cu o unitate valoarea cărților de pe tabla adversă, iar Clear anulează vremea activă pentru ambele părți.
+- Rezolvăm damage-ul ambelor părți înainte de a decide un zero simultan. Clarificăm dacă viața zero oprește tura înainte de Heal. Testăm și ultima tură, cu ambele mâini goale după plasări.
+- Folosim infrastructura de randare a frameworkului și implementăm cerințele proprii, inclusiv transformările și proiecția. `RenderMesh2D` din framework preia matricile camerei standard, pe care regulamentul o restricționează. Pentru predare, arhiva trebuie să conțină resursele necesare, cu soluția curățată de executabile.
+
+[Cerința completă și baremul](https://ocw.cs.pub.ro/courses/egc/teme/2026/01) · [Regulamentul general](https://ocw.cs.pub.ro/courses/egc/teme/regulament)
