@@ -7,9 +7,16 @@
 - CMake a regenerat soluția existentă, iar buildul Debug x64 a reușit. Studentul a verificat manual afișarea dreptunghiului și păstrarea proporțiilor la redimensionare.
 - După revizuirea comentariilor, buildul Debug x64 a reușit din nou. Codul de randare este identic în afara comentariilor.
 
-## Cerințe de bază rămase (150p)
+## Etapa 2 — Tabla și reprezentarea cărților
 
-- [ ] **Etapa 2 · Tabla (20p)** — Două jumătăți, două pachete, mâna proprie jos cu fețele vizibile și mâna adversă sus cu spatele identic. Cărți colorate după tip, simbol geometric care indică și categoria, valoarea V reprezentată geometric în lateral.
+- Implementată pe ramura `feature/tema1` în `tema1.h` și `tema1.cpp`. Tabla statică are două jumătăți, fiecare cu o zonă de mână, o zonă de plasare, un pachet și un indicator de viață. Datele de probă folosesc 10 puncte de viață pentru jucător și 8 din 10 pentru adversar.
+- Mâna jucătorului conține cele șase tipuri Gwent, cu simboluri distincte și câte un marcaj lateral pentru fiecare unitate de valoare. Fundalul simbolului este pătrat la cărțile permanente și romb la cele temporare. Mâna adversarului are patru cărți cu spate identic.
+- Buildul complet Debug x64 a reușit fără erori de compilare sau linkare. Prima încercare a compilat și a linkat, dar sandboxul a blocat recrearea joncțiunilor din directorul executabilului. Buildul rulat cu permisiunile necesare a finalizat și pasul post-build.
+- Scena a fost verificată vizual în fereastra inițială și maximizată. În ambele cazuri, tabla a rămas centrată și proporțională, iar zonele, cele șase fețe, spatele advers identic, cele două pachete și indicatorii de viață au rămas vizibili. Executabilul s-a închis cu codul 0.
+
+## Cerințe de bază (150p)
+
+- [x] **Etapa 2 · Tabla (20p)** — Două jumătăți, două pachete, mâna proprie jos cu fețele vizibile și mâna adversă sus cu spatele identic. Cărți colorate după tip, simbol geometric care indică și categoria, valoarea V reprezentată geometric în lateral.
 - [ ] **Etapa 3 · Aranjarea (20p)** — Ambele mâini pe câte un rând centrat, cu spațiere egală și ordinea păstrată. La orice schimbare, cărțile trec animat de la poziția curentă la cea nouă. Aplicăm aranjarea animată și pe ambele jumătăți ale tablei, cu toate cărțile vizibile.
 - [ ] **Etapa 4 · Împărțirea (15p)** — Ambele pachete distribuie la început numărul ales de cărți, orientativ zece. Fiecare carte pornește din pachet și se deplasează până în mână. Pe parcursul jocului de bază nu se mai extrag cărți.
 - [ ] **Etapa 5 · Drag & drop (35p)** — Test dreptunghiular la clic stâng pe o carte din mână și la eliberare. Cartea urmărește cursorul la mișcarea mouse-ului și se desenează deasupra scenei. Drop-ul în jumătatea proprie o plasează și declanșează aranjarea. Drop-ul invalid o readuce animat la poziția inițială.
