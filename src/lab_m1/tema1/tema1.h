@@ -21,9 +21,16 @@ namespace m1
         {
             CardType type;
             int value;
+            glm::vec2 position{0.0f};
+            glm::vec2 targetPosition{0.0f};
         };
 
         void Update(float deltaTimeSeconds) override;
+        void OnKeyPress(int key, int mods) override;
+        void ArrangeCards(std::vector<Card>& cards, float y);
+        void UpdateCardPositions(std::vector<Card>& cards, float blend);
+        void MoveTestCard(std::vector<Card>& source, float sourceY,
+                          std::vector<Card>& destination, float destinationY);
         void DrawShape(Mesh* mesh, float x, float y, float width, float height,
                        const glm::vec3& color, float angle = 0.0f);
         void DrawRect(float x, float y, float width, float height, const glm::vec3& color);
@@ -31,7 +38,7 @@ namespace m1
                        const glm::vec3& border, const glm::vec3& fill);
         void DrawBoard();
         void DrawSide(float handY, float fieldY, float sideY, int health, const glm::vec3& accent);
-        void DrawHand(const std::vector<Card>& hand, float y, bool faceUp);
+        void DrawCardRow(const std::vector<Card>& cards, bool faceUp);
         void DrawDeck(float x, float y);
         void DrawCardBack(float x, float y);
         void DrawCardFace(const Card& card, float x, float y);
@@ -43,5 +50,7 @@ namespace m1
         GLint colorLocation;
         std::vector<Card> playerHand;
         std::vector<Card> opponentHand;
+        std::vector<Card> playerField;
+        std::vector<Card> opponentField;
     };
 }

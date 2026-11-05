@@ -10,8 +10,11 @@ namespace
     constexpr float centerX = logicWidth / 2.0f;
     constexpr float cardWidth = 1.04f;
     constexpr float cardHeight = 1.48f;
+    constexpr float rowWidth = 11.72f;
     constexpr float playerHandY = 1.24f;
     constexpr float opponentHandY = logicHeight - playerHandY;
+    constexpr float playerFieldY = 3.19f;
+    constexpr float opponentFieldY = logicHeight - playerFieldY;
     constexpr float playerSideY = 2.37f;
     constexpr float opponentSideY = logicHeight - playerSideY;
     constexpr float deckX = 14.77f;
@@ -53,12 +56,6 @@ namespace
             glm::vec4(0, 0, 1, 0),
             glm::vec4(matrix[2].x, matrix[2].y, 0, 1));
     }
-
-    float HandCardX(size_t index, size_t count)
-    {
-        const float step = cardWidth + 0.12f;
-        return centerX + (float(index) - (float(count) - 1.0f) / 2.0f) * step;
-    }
 }
 
 void m1::Tema1::Init()
@@ -94,14 +91,27 @@ void m1::Tema1::Init()
         { CardType::Shield, 3 }, { CardType::Damage, 4 },
         { CardType::Heal, 2 }, { CardType::FrostWeather, 1 }
     };
+    playerField.clear();
+    opponentField.clear();
+
+    ArrangeCards(playerHand, playerHandY);
+    ArrangeCards(opponentHand, opponentHandY);
+    UpdateCardPositions(playerHand, 1.0f);
+    UpdateCardPositions(opponentHand, 1.0f);
 }
 
-void m1::Tema1::Update(float)
+void m1::Tema1::Update(float deltaTimeSeconds)
 {
     int width, height;
     glfwGetFramebufferSize(glfwGetCurrentContext(), &width, &height);
     if (width <= 0 || height <= 0)
         return;
+
+    const float blend = std::min(1.0f, 8.0f * deltaTimeSeconds);
+    UpdateCardPositions(playerHand, blend);
+    UpdateCardPositions(opponentHand, blend);
+    UpdateCardPositions(playerField, blend);
+    UpdateCardPositions(opponentField, blend);
 
     ClearScreen(glm::vec3(0.045f, 0.055f, 0.075f));
     glViewport(0, 0, width, height);
@@ -121,9 +131,56 @@ void m1::Tema1::Update(float)
     // Suprapun formele in ordinea desenarii
     glDisable(GL_DEPTH_TEST);
     DrawBoard();
-    DrawHand(opponentHand, opponentHandY, false);
-    DrawHand(playerHand, playerHandY, true);
+    DrawCardRow(opponentField, true);
+    DrawCardRow(playerField, true);
+    DrawCardRow(opponentHand, false);
+    DrawCardRow(playerHand, true);
     glEnable(GL_DEPTH_TEST);
+}
+
+void m1::Tema1::ArrangeCards(std::vector<Card>& cards, float y)
+{
+    if (cards.empty())
+        return;
+
+    const float gaps = float(cards.size() - 1);
+    const float availableSpan = rowWidth - cardWidth - 0.24f;
+    const float spacing = std::min(cardWidth + 0.12f, availableSpan / std::max(1.0f, gaps));
+    const float firstX = centerX - gaps * spacing / 2.0f;
+    for (size_t i = 0; i < cards.size(); ++i)
+        cards[i].targetPosition = glm::vec2(firstX + float(i) * spacing, y);
+}
+
+void m1::Tema1::UpdateCardPositions(std::vector<Card>& cards, float blend)
+{
+    for (Card& card : cards) {
+        card.position = glm::mix(card.position, card.targetPosition, blend);
+        if (glm::length(card.targetPosition - card.position) < 0.005f)
+            card.position = card.targetPosition;
+    }
+}
+
+// Comenzi temporare pentru verificarea aranjarii
+void m1::Tema1::OnKeyPress(int key, int)
+{
+    switch (key) {
+        case GLFW_KEY_1: MoveTestCard(playerHand, playerHandY, playerField, playerFieldY); break;
+        case GLFW_KEY_2: MoveTestCard(playerField, playerFieldY, playerHand, playerHandY); break;
+        case GLFW_KEY_3: MoveTestCard(opponentHand, opponentHandY, opponentField, opponentFieldY); break;
+        case GLFW_KEY_4: MoveTestCard(opponentField, opponentFieldY, opponentHand, opponentHandY); break;
+    }
+}
+
+void m1::Tema1::MoveTestCard(std::vector<Card>& source, float sourceY,
+                           std::vector<Card>& destination, float destinationY)
+{
+    if (source.empty())
+        return;
+
+    destination.push_back(source.back());
+    source.pop_back();
+    ArrangeCards(source, sourceY);
+    ArrangeCards(destination, destinationY);
 }
 
 void m1::Tema1::DrawShape(Mesh* mesh, float x, float y, float width, float height,
@@ -151,8 +208,8 @@ void m1::Tema1::DrawBoard()
 {
     const float middleY = logicHeight / 2.0f;
     DrawPanel(centerX, middleY, 15.5f, 8.5f, gold * 0.55f, ink);
-    DrawSide(opponentHandY, 5.81f, opponentSideY, 8, glm::vec3(0.82f, 0.43f, 0.34f));
-    DrawSide(playerHandY, 3.19f, playerSideY, 10, glm::vec3(0.35f, 0.73f, 0.67f));
+    DrawSide(opponentHandY, opponentFieldY, opponentSideY, 8, glm::vec3(0.82f, 0.43f, 0.34f));
+    DrawSide(playerHandY, playerFieldY, playerSideY, 10, glm::vec3(0.35f, 0.73f, 0.67f));
 
     DrawRect(centerX, middleY, 14.8f, 0.035f, gold * 0.7f);
     DrawShape(square, centerX, middleY, 0.17f, 0.17f, gold, glm::radians(45.0f));
@@ -161,8 +218,8 @@ void m1::Tema1::DrawBoard()
 void m1::Tema1::DrawSide(float handY, float fieldY, float sideY, int health, const glm::vec3& accent)
 {
     DrawRect(centerX, sideY, 15.1f, 4.0f, accent * 0.16f);
-    DrawPanel(centerX, handY, 11.72f, 1.70f, accent * 0.44f, ink);
-    DrawPanel(centerX, fieldY, 11.72f, 2.10f, accent * 0.58f, accent * 0.24f);
+    DrawPanel(centerX, handY, rowWidth, 1.70f, accent * 0.44f, ink);
+    DrawPanel(centerX, fieldY, rowWidth, 2.10f, accent * 0.58f, accent * 0.24f);
     DrawRect(centerX, fieldY, 11.1f, 0.022f, accent * 0.34f);
     DrawShape(square, centerX, fieldY, 0.35f, 0.35f, accent * 0.34f, glm::radians(45.0f));
 
@@ -179,14 +236,13 @@ void m1::Tema1::DrawSide(float handY, float fieldY, float sideY, int health, con
     DrawDeck(deckX, sideY);
 }
 
-void m1::Tema1::DrawHand(const std::vector<Card>& hand, float y, bool faceUp)
+void m1::Tema1::DrawCardRow(const std::vector<Card>& cards, bool faceUp)
 {
-    for (size_t i = 0; i < hand.size(); ++i) {
-        const float x = HandCardX(i, hand.size());
+    for (const Card& card : cards) {
         if (faceUp)
-            DrawCardFace(hand[i], x, y);
+            DrawCardFace(card, card.position.x, card.position.y);
         else
-            DrawCardBack(x, y);
+            DrawCardBack(card.position.x, card.position.y);
     }
 }
 

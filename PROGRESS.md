@@ -14,10 +14,19 @@
 - Buildul complet Debug x64 a reușit fără erori de compilare sau linkare. Prima încercare a compilat și a linkat, dar sandboxul a blocat recrearea joncțiunilor din directorul executabilului. Buildul rulat cu permisiunile necesare a finalizat și pasul post-build.
 - Scena a fost verificată vizual în fereastra inițială și maximizată. În ambele cazuri, tabla a rămas centrată și proporțională, iar zonele, cele șase fețe, spatele advers identic, cele două pachete și indicatorii de viață au rămas vizibili. Executabilul s-a închis cu codul 0.
 
+## Etapa 3 — Aranjarea și repoziționarea cărților
+
+- Ambele mâini și ambele zone de plasare folosesc aceeași aranjare pe un rând centrat. Ordinea vine din vector, iar distanța dintre centre scade când rândul se umple. Cu dimensiunile actuale încap până la 11 cărți fără suprapunere la destinație. Peste acest prag, fiecare carte rămâne parțial vizibilă.
+- Fiecare carte are o poziție curentă și o țintă în coordonate logice. La transfer se recalculează țintele în ambele rânduri. În fiecare cadru, `glm::mix` apropie poziția curentă de țintă cu factorul `std::min(1.0f, 8.0f * deltaTimeSeconds)`. Sub pragul de 0,005 unități, cartea se fixează pe țintă.
+- Comenzi temporare în `OnKeyPress`, pe rândul numeric de sus. **1** mută ultima carte din mâna jucătorului pe tablă, **2** mută ultima carte de pe tabla jucătorului în mână, **3** mută ultima carte din mâna adversarului pe tablă, iar **4** mută ultima carte de pe tabla adversarului în mână. Cărțile adversarului sunt vizibile cu fața pe tablă pentru verificarea ordinii.
+- Buildul Debug x64 a compilat și linkat. Prima rulare a fost blocată la recrearea joncțiunilor de resurse. Buildul complet, inclusiv pasul post-build, a reușit cu permisiunile necesare.
+- Înainte de simplificare, mutările și proporțiile la maximizare au fost verificate în fereastra OpenGL, iar studentul a confirmat manual comenzile 1–4.
+- După simplificare, buildul complet Debug x64 a reușit. Un test temporar cu scena OpenGL a trimis tastele 1–4 prin callbackul frameworkului, cu apăsarea și eliberarea procesate separat. A verificat pozițiile intermediare și finale, centrarea celor patru rânduri, păstrarea ordinii și comenzile pe rânduri goale, în două cicluri complete. În executabilul obișnuit am verificat vizual maximizarea și revenirea la dimensiunea inițială. Apăsările simulate prea scurte pot fi omise când apăsarea și eliberarea ajung în același cadru. Rândurile cu peste 11 cărți rămân neverificate vizual.
+
 ## Cerințe de bază (150p)
 
 - [x] **Etapa 2 · Tabla (20p)** — Două jumătăți, două pachete, mâna proprie jos cu fețele vizibile și mâna adversă sus cu spatele identic. Cărți colorate după tip, simbol geometric care indică și categoria, valoarea V reprezentată geometric în lateral.
-- [ ] **Etapa 3 · Aranjarea (20p)** — Ambele mâini pe câte un rând centrat, cu spațiere egală și ordinea păstrată. La orice schimbare, cărțile trec animat de la poziția curentă la cea nouă. Aplicăm aranjarea animată și pe ambele jumătăți ale tablei, cu toate cărțile vizibile.
+- [x] **Etapa 3 · Aranjarea (20p)** — Ambele mâini și ambele zone de plasare au rânduri centrate, cu spațiere egală și ordinea păstrată. La transfer, cărțile trec animat de la poziția curentă la cea nouă.
 - [ ] **Etapa 4 · Împărțirea (15p)** — Ambele pachete distribuie la început numărul ales de cărți, orientativ zece. Fiecare carte pornește din pachet și se deplasează până în mână. Pe parcursul jocului de bază nu se mai extrag cărți.
 - [ ] **Etapa 5 · Drag & drop (35p)** — Test dreptunghiular la clic stâng pe o carte din mână și la eliberare. Cartea urmărește cursorul la mișcarea mouse-ului și se desenează deasupra scenei. Drop-ul în jumătatea proprie o plasează și declanșează aranjarea. Drop-ul invalid o readuce animat la poziția inițială.
 - [ ] **Etapa 6 · Adversarul (5p)** — După plasarea validă, alege aleator o carte din mână și o plasează pe jumătatea proprie, întâi cu spatele vizibil. Întoarcerea prin rotație se termină înainte de efecte.
