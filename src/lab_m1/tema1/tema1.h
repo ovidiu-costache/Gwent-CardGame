@@ -27,8 +27,12 @@ namespace m1
 
         void Update(float deltaTimeSeconds) override;
         void OnKeyPress(int key, int mods) override;
+        void StartDealing();
+        void UpdateDealing(float deltaTimeSeconds);
+        void DealCard(std::vector<Card>& hand, Card card, float deckY, float handY);
         void ArrangeCards(std::vector<Card>& cards, float y);
         void UpdateCardPositions(std::vector<Card>& cards, float blend);
+        bool CardsAtTargets(const std::vector<Card>& cards) const;
         void MoveTestCard(std::vector<Card>& source, float sourceY,
                           std::vector<Card>& destination, float destinationY);
         void DrawShape(Mesh* mesh, float x, float y, float width, float height,
@@ -52,5 +56,8 @@ namespace m1
         std::vector<Card> opponentHand;
         std::vector<Card> playerField;
         std::vector<Card> opponentField;
+        int cardsDealt;
+        float dealTime;
+        bool dealingComplete;
     };
 }

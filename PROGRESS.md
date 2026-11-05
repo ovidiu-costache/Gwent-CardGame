@@ -23,11 +23,21 @@
 - Înainte de simplificare, mutările și proporțiile la maximizare au fost verificate în fereastra OpenGL, iar studentul a confirmat manual comenzile 1–4.
 - După simplificare, buildul complet Debug x64 a reușit. Un test temporar cu scena OpenGL a trimis tastele 1–4 prin callbackul frameworkului, cu apăsarea și eliberarea procesate separat. A verificat pozițiile intermediare și finale, centrarea celor patru rânduri, păstrarea ordinii și comenzile pe rânduri goale, în două cicluri complete. În executabilul obișnuit am verificat vizual maximizarea și revenirea la dimensiunea inițială. Apăsările simulate prea scurte pot fi omise când apăsarea și eliberarea ajung în același cadru. Rândurile cu peste 11 cărți rămân neverificate vizual.
 
+## Etapa 4 — Împărțirea inițială
+
+- Ambele mâini pornesc goale. La fiecare aproximativ 0,30 s se adaugă câte o carte din fiecare pachet prestabilit, până la zece cărți de fiecare parte. Mutările de probă nu declanșează extrageri noi.
+- Cartea nouă este desenată la pachet în primul cadru. `ArrangeCards()` recalculează țintele din mână în ordinea vectorului, iar `UpdateCardPositions()` apropie toate cărțile de țintele lor în cadrele următoare. Mâna de jos se vede cu fața, iar cea de sus cu spatele.
+- Tastele temporare **1–4** se activează după ce toate cărțile împărțite ajung la ținte. **R** poate fi apăsat oricând și reia împărțirea cu mâinile și zonele de plasare goale. Factorul pentru `glm::mix` este limitat la 0,5, iar fixarea pe țintă sub pragul de 0,005 rămâne activă.
+- Buildul Debug x64 a compilat și linkat. Sandboxul a blocat recrearea joncțiunilor de resurse, iar buildul a trecut complet cu permisiunile necesare.
+- În executabilul obișnuit am verificat vizual câte zece cărți separate pe rând, fețele jucătorului, spatele identic al adversarului și centrarea la maximizare și la revenire. Un test temporar în context OpenGL a verificat două distribuiri complete, pozițiile exacte la fiecare pachet, deplasarea și rearanjarea în cadrele următoare, ordinea, sosirea la ținte, redimensionarea în timpul împărțirii și tastele **1–4** și **R** prin callbackul GLFW. După mutarea unei cărți pe tablă, mâna a rămas la nouă cărți până la întoarcerea ei.
+
+- După aceste corecții, buildul complet Debug x64 a trecut. Am repetat două distribuiri într-un context OpenGL, cu verificări de pixeli la pachete, în mișcare și după redimensionare. Testul a confirmat 10 cărți per jucător, blocarea comenzilor până la sosirea ultimei perechi, reluarea cu **R** în timpul și după împărțire, precum și deplasarea la jumătatea distanței într-un cadru simulat de 0,50 s.
+
 ## Cerințe de bază (150p)
 
 - [x] **Etapa 2 · Tabla (20p)** — Două jumătăți, două pachete, mâna proprie jos cu fețele vizibile și mâna adversă sus cu spatele identic. Cărți colorate după tip, simbol geometric care indică și categoria, valoarea V reprezentată geometric în lateral.
 - [x] **Etapa 3 · Aranjarea (20p)** — Ambele mâini și ambele zone de plasare au rânduri centrate, cu spațiere egală și ordinea păstrată. La transfer, cărțile trec animat de la poziția curentă la cea nouă.
-- [ ] **Etapa 4 · Împărțirea (15p)** — Ambele pachete distribuie la început numărul ales de cărți, orientativ zece. Fiecare carte pornește din pachet și se deplasează până în mână. Pe parcursul jocului de bază nu se mai extrag cărți.
+- [x] **Etapa 4 · Împărțirea (15p)** — Ambele pachete distribuie la început câte zece cărți. Fiecare carte pornește din pachet și se deplasează până în mână. După secvența inițială nu se mai extrag cărți.
 - [ ] **Etapa 5 · Drag & drop (35p)** — Test dreptunghiular la clic stâng pe o carte din mână și la eliberare. Cartea urmărește cursorul la mișcarea mouse-ului și se desenează deasupra scenei. Drop-ul în jumătatea proprie o plasează și declanșează aranjarea. Drop-ul invalid o readuce animat la poziția inițială.
 - [ ] **Etapa 6 · Adversarul (5p)** — După plasarea validă, alege aleator o carte din mână și o plasează pe jumătatea proprie, întâi cu spatele vizibil. Întoarcerea prin rotație se termină înainte de efecte.
 - [ ] **Etapele 7–8 · Efecte și UI (50p)** — Damage scade viața adversă, Heal reface viața proprie până la maxim, Shield absoarbe damage. Viața inițială și cea rămasă se afișează cu câte un dreptunghi per unitate, cu scutul separat. Dintre temporare, planul propune Scorch, Clear Weather și Frost Weather. După ambele plasări se rezolvă și cărțile încă active din turele trecute. Temporarele pierd o unitate de V după aplicare, iar orice carte cu V ajuns la zero se elimină.

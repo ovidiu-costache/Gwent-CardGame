@@ -18,6 +18,8 @@ namespace
     constexpr float playerSideY = 2.37f;
     constexpr float opponentSideY = logicHeight - playerSideY;
     constexpr float deckX = 14.77f;
+    constexpr int initialHandSize = 10;
+    constexpr float dealInterval = 0.30f;
     constexpr int maxHealth = 10;
 
     const glm::vec3 ink(0.07f, 0.09f, 0.13f);
@@ -82,22 +84,7 @@ void m1::Tema1::Init()
     }, { 0, 1, 2 });
     AddMeshToList(triangle);
 
-    playerHand = {
-        { CardType::Damage, 5 }, { CardType::Heal, 3 },
-        { CardType::Shield, 4 }, { CardType::Scorch, 2 },
-        { CardType::FrostWeather, 3 }, { CardType::ClearWeather, 1 }
-    };
-    opponentHand = {
-        { CardType::Shield, 3 }, { CardType::Damage, 4 },
-        { CardType::Heal, 2 }, { CardType::FrostWeather, 1 }
-    };
-    playerField.clear();
-    opponentField.clear();
-
-    ArrangeCards(playerHand, playerHandY);
-    ArrangeCards(opponentHand, opponentHandY);
-    UpdateCardPositions(playerHand, 1.0f);
-    UpdateCardPositions(opponentHand, 1.0f);
+    StartDealing();
 }
 
 void m1::Tema1::Update(float deltaTimeSeconds)
@@ -107,11 +94,17 @@ void m1::Tema1::Update(float deltaTimeSeconds)
     if (width <= 0 || height <= 0)
         return;
 
-    const float blend = std::min(1.0f, 8.0f * deltaTimeSeconds);
+    const float blend = std::min(0.5f, 8.0f * deltaTimeSeconds);
     UpdateCardPositions(playerHand, blend);
     UpdateCardPositions(opponentHand, blend);
     UpdateCardPositions(playerField, blend);
     UpdateCardPositions(opponentField, blend);
+
+    if (!dealingComplete && cardsDealt == initialHandSize)
+        dealingComplete = CardsAtTargets(playerHand) && CardsAtTargets(opponentHand);
+
+    // Desenez cartile noi la pachet in primul cadru
+    UpdateDealing(deltaTimeSeconds);
 
     ClearScreen(glm::vec3(0.045f, 0.055f, 0.075f));
     glViewport(0, 0, width, height);
@@ -138,6 +131,54 @@ void m1::Tema1::Update(float deltaTimeSeconds)
     glEnable(GL_DEPTH_TEST);
 }
 
+void m1::Tema1::StartDealing()
+{
+    playerHand.clear();
+    opponentHand.clear();
+    playerField.clear();
+    opponentField.clear();
+    cardsDealt = 0;
+    dealTime = 0.0f;
+    dealingComplete = false;
+}
+
+void m1::Tema1::UpdateDealing(float deltaTimeSeconds)
+{
+    if (cardsDealt >= initialHandSize)
+        return;
+
+    dealTime += deltaTimeSeconds;
+    if (dealTime < dealInterval)
+        return;
+
+    static const Card playerDeck[initialHandSize] = {
+        { CardType::Damage, 5 }, { CardType::Heal, 3 },
+        { CardType::Shield, 4 }, { CardType::Scorch, 2 },
+        { CardType::FrostWeather, 3 }, { CardType::ClearWeather, 1 },
+        { CardType::Damage, 3 }, { CardType::Shield, 2 },
+        { CardType::Heal, 4 }, { CardType::Scorch, 1 }
+    };
+    static const Card opponentDeck[initialHandSize] = {
+        { CardType::Shield, 3 }, { CardType::Damage, 4 },
+        { CardType::Heal, 2 }, { CardType::FrostWeather, 1 },
+        { CardType::Damage, 5 }, { CardType::ClearWeather, 2 },
+        { CardType::Shield, 2 }, { CardType::Scorch, 3 },
+        { CardType::FrostWeather, 2 }, { CardType::Heal, 4 }
+    };
+
+    DealCard(playerHand, playerDeck[cardsDealt], playerSideY, playerHandY);
+    DealCard(opponentHand, opponentDeck[cardsDealt], opponentSideY, opponentHandY);
+    ++cardsDealt;
+    dealTime = 0.0f;
+}
+
+void m1::Tema1::DealCard(std::vector<Card>& hand, Card card, float deckY, float handY)
+{
+    card.position = glm::vec2(deckX, deckY);
+    hand.push_back(card);
+    ArrangeCards(hand, handY);
+}
+
 void m1::Tema1::ArrangeCards(std::vector<Card>& cards, float y)
 {
     if (cards.empty())
@@ -160,9 +201,25 @@ void m1::Tema1::UpdateCardPositions(std::vector<Card>& cards, float blend)
     }
 }
 
-// Comenzi temporare pentru verificarea aranjarii
+bool m1::Tema1::CardsAtTargets(const std::vector<Card>& cards) const
+{
+    for (const Card& card : cards) {
+        if (card.position != card.targetPosition)
+            return false;
+    }
+    return true;
+}
+
+// Comenzi temporare pentru verificarea impartirii si aranjarii
 void m1::Tema1::OnKeyPress(int key, int)
 {
+    if (key == GLFW_KEY_R) {
+        StartDealing();
+        return;
+    }
+    if (!dealingComplete)
+        return;
+
     switch (key) {
         case GLFW_KEY_1: MoveTestCard(playerHand, playerHandY, playerField, playerFieldY); break;
         case GLFW_KEY_2: MoveTestCard(playerField, playerFieldY, playerHand, playerHandY); break;
