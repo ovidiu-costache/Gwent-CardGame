@@ -27,14 +27,15 @@ namespace m1
 
         void Update(float deltaTimeSeconds) override;
         void OnKeyPress(int key, int mods) override;
+        void OnMouseBtnPress(int mouseX, int mouseY, int button, int mods) override;
+        void OnMouseMove(int mouseX, int mouseY, int deltaX, int deltaY) override;
+        void OnMouseBtnRelease(int mouseX, int mouseY, int button, int mods) override;
         void StartDealing();
         void UpdateDealing(float deltaTimeSeconds);
         void DealCard(std::vector<Card>& hand, Card card, float deckY, float handY);
         void ArrangeCards(std::vector<Card>& cards, float y);
-        void UpdateCardPositions(std::vector<Card>& cards, float blend);
+        void UpdateCardPositions(std::vector<Card>& cards, float blend, int skippedIndex = -1);
         bool CardsAtTargets(const std::vector<Card>& cards) const;
-        void MoveTestCard(std::vector<Card>& source, float sourceY,
-                          std::vector<Card>& destination, float destinationY);
         void DrawShape(Mesh* mesh, float x, float y, float width, float height,
                        const glm::vec3& color, float angle = 0.0f);
         void DrawRect(float x, float y, float width, float height, const glm::vec3& color);
@@ -42,7 +43,7 @@ namespace m1
                        const glm::vec3& border, const glm::vec3& fill);
         void DrawBoard();
         void DrawSide(float handY, float fieldY, float sideY, int health, const glm::vec3& accent);
-        void DrawCardRow(const std::vector<Card>& cards, bool faceUp);
+        void DrawCardRow(const std::vector<Card>& cards, bool faceUp, int skippedIndex = -1);
         void DrawDeck(float x, float y);
         void DrawCardBack(float x, float y);
         void DrawCardFace(const Card& card, float x, float y);
@@ -59,5 +60,7 @@ namespace m1
         int cardsDealt;
         float dealTime;
         bool dealingComplete;
+        int selectedCardIndex = -1;
+        glm::vec2 dragOffset{0.0f};
     };
 }

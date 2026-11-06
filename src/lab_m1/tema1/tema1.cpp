@@ -11,6 +11,7 @@ namespace
     constexpr float cardWidth = 1.04f;
     constexpr float cardHeight = 1.48f;
     constexpr float rowWidth = 11.72f;
+    constexpr float fieldHeight = 2.10f;
     constexpr float playerHandY = 1.24f;
     constexpr float opponentHandY = logicHeight - playerHandY;
     constexpr float playerFieldY = 3.19f;
@@ -58,6 +59,40 @@ namespace
             glm::vec4(0, 0, 1, 0),
             glm::vec4(matrix[2].x, matrix[2].y, 0, 1));
     }
+
+    float GetViewportScale(int width, int height, glm::vec2& offset)
+    {
+        const float scale = std::min(width / logicWidth, height / logicHeight);
+        offset = glm::vec2(width - logicWidth * scale, height - logicHeight * scale) / 2.0f;
+        return scale;
+    }
+
+    bool MouseToLogic(int mouseX, int mouseY, glm::vec2& mouse)
+    {
+        GLFWwindow* handle = glfwGetCurrentContext();
+        int windowWidth, windowHeight;
+        int width, height;
+        glfwGetWindowSize(handle, &windowWidth, &windowHeight);
+        glfwGetFramebufferSize(handle, &width, &height);
+        if (windowWidth <= 0 || windowHeight <= 0 || width <= 0 || height <= 0)
+            return false;
+
+        // Trec in pixeli de framebuffer cu originea in stanga jos
+        const float x = float(mouseX) * width / windowWidth;
+        const float y = height - float(mouseY) * height / windowHeight;
+        glm::vec2 offset;
+        const float scale = GetViewportScale(width, height, offset);
+        mouse = (glm::vec2(x, y) - offset) / scale;
+        return true;
+    }
+
+    bool PointInRect(const glm::vec2& point, const glm::vec2& center, float width, float height)
+    {
+        const float halfWidth = width / 2.0f;
+        const float halfHeight = height / 2.0f;
+        return point.x >= center.x - halfWidth && point.x <= center.x + halfWidth
+            && point.y >= center.y - halfHeight && point.y <= center.y + halfHeight;
+    }
 }
 
 void m1::Tema1::Init()
@@ -95,7 +130,7 @@ void m1::Tema1::Update(float deltaTimeSeconds)
         return;
 
     const float blend = std::min(0.5f, 8.0f * deltaTimeSeconds);
-    UpdateCardPositions(playerHand, blend);
+    UpdateCardPositions(playerHand, blend, selectedCardIndex);
     UpdateCardPositions(opponentHand, blend);
     UpdateCardPositions(playerField, blend);
     UpdateCardPositions(opponentField, blend);
@@ -110,10 +145,9 @@ void m1::Tema1::Update(float deltaTimeSeconds)
     glViewport(0, 0, width, height);
 
     // Centrez spatiul logic fara sa-l deformez
-    const float scale = std::min(width / logicWidth, height / logicHeight);
-    const float offsetX = (width - logicWidth * scale) / 2.0f;
-    const float offsetY = (height - logicHeight * scale) / 2.0f;
-    const glm::mat3 viewport = Translate(offsetX, offsetY) * Scale(scale, scale);
+    glm::vec2 offset;
+    const float scale = GetViewportScale(width, height, offset);
+    const glm::mat3 viewport = Translate(offset.x, offset.y) * Scale(scale, scale);
     const glm::mat4 projection = glm::ortho(0.0f, float(width), 0.0f, float(height)) * ToMat4(viewport);
     const glm::mat4 view(1.0f);
 
@@ -127,12 +161,17 @@ void m1::Tema1::Update(float deltaTimeSeconds)
     DrawCardRow(opponentField, true);
     DrawCardRow(playerField, true);
     DrawCardRow(opponentHand, false);
-    DrawCardRow(playerHand, true);
+    DrawCardRow(playerHand, true, selectedCardIndex);
+    if (selectedCardIndex >= 0) {
+        const Card& card = playerHand[selectedCardIndex];
+        DrawCardFace(card, card.position.x, card.position.y);
+    }
     glEnable(GL_DEPTH_TEST);
 }
 
 void m1::Tema1::StartDealing()
 {
+    selectedCardIndex = -1;
     playerHand.clear();
     opponentHand.clear();
     playerField.clear();
@@ -192,9 +231,13 @@ void m1::Tema1::ArrangeCards(std::vector<Card>& cards, float y)
         cards[i].targetPosition = glm::vec2(firstX + float(i) * spacing, y);
 }
 
-void m1::Tema1::UpdateCardPositions(std::vector<Card>& cards, float blend)
+void m1::Tema1::UpdateCardPositions(std::vector<Card>& cards, float blend, int skippedIndex)
 {
-    for (Card& card : cards) {
+    for (int i = 0; i < int(cards.size()); ++i) {
+        if (i == skippedIndex)
+            continue;
+
+        Card& card = cards[i];
         card.position = glm::mix(card.position, card.targetPosition, blend);
         if (glm::length(card.targetPosition - card.position) < 0.005f)
             card.position = card.targetPosition;
@@ -210,34 +253,56 @@ bool m1::Tema1::CardsAtTargets(const std::vector<Card>& cards) const
     return true;
 }
 
-// Comenzi temporare pentru verificarea impartirii si aranjarii
 void m1::Tema1::OnKeyPress(int key, int)
 {
-    if (key == GLFW_KEY_R) {
+    if (key == GLFW_KEY_R)
         StartDealing();
-        return;
-    }
-    if (!dealingComplete)
+}
+
+void m1::Tema1::OnMouseBtnPress(int mouseX, int mouseY, int button, int)
+{
+    if (!IS_BIT_SET(button, GLFW_MOUSE_BUTTON_LEFT) || !dealingComplete || selectedCardIndex >= 0)
         return;
 
-    switch (key) {
-        case GLFW_KEY_1: MoveTestCard(playerHand, playerHandY, playerField, playerFieldY); break;
-        case GLFW_KEY_2: MoveTestCard(playerField, playerFieldY, playerHand, playerHandY); break;
-        case GLFW_KEY_3: MoveTestCard(opponentHand, opponentHandY, opponentField, opponentFieldY); break;
-        case GLFW_KEY_4: MoveTestCard(opponentField, opponentFieldY, opponentHand, opponentHandY); break;
+    glm::vec2 mouse;
+    if (!MouseToLogic(mouseX, mouseY, mouse))
+        return;
+
+    for (int i = int(playerHand.size()) - 1; i >= 0; --i) {
+        const Card& card = playerHand[i];
+        if (PointInRect(mouse, card.position, cardWidth, cardHeight)) {
+            selectedCardIndex = i;
+            dragOffset = card.position - mouse;
+            return;
+        }
     }
 }
 
-void m1::Tema1::MoveTestCard(std::vector<Card>& source, float sourceY,
-                           std::vector<Card>& destination, float destinationY)
+void m1::Tema1::OnMouseMove(int mouseX, int mouseY, int, int)
 {
-    if (source.empty())
+    if (selectedCardIndex < 0)
         return;
 
-    destination.push_back(source.back());
-    source.pop_back();
-    ArrangeCards(source, sourceY);
-    ArrangeCards(destination, destinationY);
+    glm::vec2 mouse;
+    if (MouseToLogic(mouseX, mouseY, mouse))
+        playerHand[selectedCardIndex].position = mouse + dragOffset;
+}
+
+void m1::Tema1::OnMouseBtnRelease(int mouseX, int mouseY, int button, int)
+{
+    if (!IS_BIT_SET(button, GLFW_MOUSE_BUTTON_LEFT) || selectedCardIndex < 0)
+        return;
+
+    glm::vec2 mouse;
+    if (MouseToLogic(mouseX, mouseY, mouse)
+        && PointInRect(mouse, glm::vec2(centerX, playerFieldY), rowWidth, fieldHeight)) {
+        playerField.push_back(playerHand[selectedCardIndex]);
+        playerHand.erase(playerHand.begin() + selectedCardIndex);
+        ArrangeCards(playerHand, playerHandY);
+        ArrangeCards(playerField, playerFieldY);
+    }
+
+    selectedCardIndex = -1;
 }
 
 void m1::Tema1::DrawShape(Mesh* mesh, float x, float y, float width, float height,
@@ -276,7 +341,7 @@ void m1::Tema1::DrawSide(float handY, float fieldY, float sideY, int health, con
 {
     DrawRect(centerX, sideY, 15.1f, 4.0f, accent * 0.16f);
     DrawPanel(centerX, handY, rowWidth, 1.70f, accent * 0.44f, ink);
-    DrawPanel(centerX, fieldY, rowWidth, 2.10f, accent * 0.58f, accent * 0.24f);
+    DrawPanel(centerX, fieldY, rowWidth, fieldHeight, accent * 0.58f, accent * 0.24f);
     DrawRect(centerX, fieldY, 11.1f, 0.022f, accent * 0.34f);
     DrawShape(square, centerX, fieldY, 0.35f, 0.35f, accent * 0.34f, glm::radians(45.0f));
 
@@ -293,9 +358,13 @@ void m1::Tema1::DrawSide(float handY, float fieldY, float sideY, int health, con
     DrawDeck(deckX, sideY);
 }
 
-void m1::Tema1::DrawCardRow(const std::vector<Card>& cards, bool faceUp)
+void m1::Tema1::DrawCardRow(const std::vector<Card>& cards, bool faceUp, int skippedIndex)
 {
-    for (const Card& card : cards) {
+    for (int i = 0; i < int(cards.size()); ++i) {
+        if (i == skippedIndex)
+            continue;
+
+        const Card& card = cards[i];
         if (faceUp)
             DrawCardFace(card, card.position.x, card.position.y);
         else
