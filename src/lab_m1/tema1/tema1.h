@@ -17,6 +17,11 @@ namespace m1
             Damage, Heal, Shield, Scorch, FrostWeather, ClearWeather
         };
 
+        enum class OpponentTurn
+        {
+            Idle, Waiting, Moving, Flipping
+        };
+
         struct Card
         {
             CardType type;
@@ -36,6 +41,8 @@ namespace m1
         void ArrangeCards(std::vector<Card>& cards, float y);
         void UpdateCardPositions(std::vector<Card>& cards, float blend, int skippedIndex = -1);
         bool CardsAtTargets(const std::vector<Card>& cards) const;
+        void PlayOpponentCard();
+        void UpdateOpponentTurn(float deltaTimeSeconds);
         void DrawShape(Mesh* mesh, float x, float y, float width, float height,
                        const glm::vec3& color, float angle = 0.0f);
         void DrawRect(float x, float y, float width, float height, const glm::vec3& color);
@@ -44,6 +51,7 @@ namespace m1
         void DrawBoard();
         void DrawSide(float handY, float fieldY, float sideY, int health, const glm::vec3& accent);
         void DrawCardRow(const std::vector<Card>& cards, bool faceUp, int skippedIndex = -1);
+        void DrawOpponentCard();
         void DrawDeck(float x, float y);
         void DrawCardBack(float x, float y);
         void DrawCardFace(const Card& card, float x, float y);
@@ -60,6 +68,10 @@ namespace m1
         int cardsDealt;
         float dealTime;
         bool dealingComplete;
+        OpponentTurn opponentTurn = OpponentTurn::Idle;
+        float opponentWaitTime = 0.0f;
+        float flipTime = 0.0f;
+        glm::mat4 cardFlipTransform{1.0f};
         int selectedCardIndex = -1;
         glm::vec2 dragOffset{0.0f};
     };

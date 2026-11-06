@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 
 namespace
 {
@@ -21,6 +22,8 @@ namespace
     constexpr float deckX = 14.77f;
     constexpr int initialHandSize = 10;
     constexpr float dealInterval = 0.30f;
+    constexpr float opponentDelay = 1.0f;
+    constexpr float flipDuration = 0.60f;
     constexpr int maxHealth = 10;
 
     const glm::vec3 ink(0.07f, 0.09f, 0.13f);
@@ -42,6 +45,16 @@ namespace
         return glm::mat3(c, s, 0,
                          -s, c, 0,
                          0, 0, 1);
+    }
+
+    glm::mat4 RotateOY(float angle)
+    {
+        const float c = std::cos(angle);
+        const float s = std::sin(angle);
+        return glm::mat4(c, 0, -s, 0,
+                         0, 1, 0, 0,
+                         s, 0, c, 0,
+                         0, 0, 0, 1);
     }
 
     glm::mat3 Scale(float x, float y)
@@ -132,8 +145,10 @@ void m1::Tema1::Update(float deltaTimeSeconds)
     const float blend = std::min(0.5f, 8.0f * deltaTimeSeconds);
     UpdateCardPositions(playerHand, blend, selectedCardIndex);
     UpdateCardPositions(opponentHand, blend);
-    UpdateCardPositions(playerField, blend);
     UpdateCardPositions(opponentField, blend);
+    // Pauza incepe din cadrul urmator celui in care se aseaza cartile
+    UpdateOpponentTurn(deltaTimeSeconds);
+    UpdateCardPositions(playerField, blend);
 
     if (!dealingComplete && cardsDealt == initialHandSize)
         dealingComplete = CardsAtTargets(playerHand) && CardsAtTargets(opponentHand);
@@ -158,9 +173,14 @@ void m1::Tema1::Update(float deltaTimeSeconds)
     // Suprapun formele in ordinea desenarii
     glDisable(GL_DEPTH_TEST);
     DrawBoard();
-    DrawCardRow(opponentField, true);
+    const bool opponentCardAnimating = opponentTurn == OpponentTurn::Moving
+                                    || opponentTurn == OpponentTurn::Flipping;
+    const int opponentCardIndex = opponentCardAnimating ? int(opponentField.size()) - 1 : -1;
+    DrawCardRow(opponentField, true, opponentCardIndex);
     DrawCardRow(playerField, true);
     DrawCardRow(opponentHand, false);
+    if (opponentCardIndex >= 0)
+        DrawOpponentCard();
     DrawCardRow(playerHand, true, selectedCardIndex);
     if (selectedCardIndex >= 0) {
         const Card& card = playerHand[selectedCardIndex];
@@ -172,6 +192,9 @@ void m1::Tema1::Update(float deltaTimeSeconds)
 void m1::Tema1::StartDealing()
 {
     selectedCardIndex = -1;
+    opponentTurn = OpponentTurn::Idle;
+    opponentWaitTime = 0.0f;
+    flipTime = 0.0f;
     playerHand.clear();
     opponentHand.clear();
     playerField.clear();
@@ -253,6 +276,41 @@ bool m1::Tema1::CardsAtTargets(const std::vector<Card>& cards) const
     return true;
 }
 
+void m1::Tema1::PlayOpponentCard()
+{
+    if (opponentHand.empty())
+        return;
+
+    const int index = std::rand() % int(opponentHand.size());
+    opponentField.push_back(opponentHand[index]);
+    opponentHand.erase(opponentHand.begin() + index);
+    ArrangeCards(opponentHand, opponentHandY);
+    ArrangeCards(opponentField, opponentFieldY);
+    opponentTurn = OpponentTurn::Moving;
+}
+
+void m1::Tema1::UpdateOpponentTurn(float deltaTimeSeconds)
+{
+    if (opponentTurn == OpponentTurn::Waiting) {
+        if (!CardsAtTargets(playerField))
+            return;
+
+        opponentWaitTime += deltaTimeSeconds;
+        if (opponentWaitTime >= opponentDelay)
+            PlayOpponentCard();
+    } else if (opponentTurn == OpponentTurn::Moving) {
+        const Card& card = opponentField.back();
+        if (card.position == card.targetPosition) {
+            flipTime = 0.0f;
+            opponentTurn = OpponentTurn::Flipping;
+        }
+    } else if (opponentTurn == OpponentTurn::Flipping) {
+        flipTime += deltaTimeSeconds;
+        if (flipTime >= flipDuration)
+            opponentTurn = OpponentTurn::Idle;
+    }
+}
+
 void m1::Tema1::OnKeyPress(int key, int)
 {
     if (key == GLFW_KEY_R)
@@ -261,7 +319,8 @@ void m1::Tema1::OnKeyPress(int key, int)
 
 void m1::Tema1::OnMouseBtnPress(int mouseX, int mouseY, int button, int)
 {
-    if (!IS_BIT_SET(button, GLFW_MOUSE_BUTTON_LEFT) || !dealingComplete || selectedCardIndex >= 0)
+    if (!IS_BIT_SET(button, GLFW_MOUSE_BUTTON_LEFT) || !dealingComplete
+        || selectedCardIndex >= 0 || opponentTurn != OpponentTurn::Idle)
         return;
 
     glm::vec2 mouse;
@@ -300,6 +359,10 @@ void m1::Tema1::OnMouseBtnRelease(int mouseX, int mouseY, int button, int)
         playerHand.erase(playerHand.begin() + selectedCardIndex);
         ArrangeCards(playerHand, playerHandY);
         ArrangeCards(playerField, playerFieldY);
+        if (!opponentHand.empty()) {
+            opponentWaitTime = 0.0f;
+            opponentTurn = OpponentTurn::Waiting;
+        }
     }
 
     selectedCardIndex = -1;
@@ -308,7 +371,8 @@ void m1::Tema1::OnMouseBtnRelease(int mouseX, int mouseY, int button, int)
 void m1::Tema1::DrawShape(Mesh* mesh, float x, float y, float width, float height,
                          const glm::vec3& color, float angle)
 {
-    const glm::mat4 model = ToMat4(Translate(x, y) * Rotate(angle) * Scale(width, height));
+    const glm::mat4 model = cardFlipTransform
+                          * ToMat4(Translate(x, y) * Rotate(angle) * Scale(width, height));
     glUniformMatrix4fv(colorShader->loc_model_matrix, 1, GL_FALSE, glm::value_ptr(model));
     glUniform3fv(colorLocation, 1, glm::value_ptr(color));
     mesh->Render();
@@ -370,6 +434,27 @@ void m1::Tema1::DrawCardRow(const std::vector<Card>& cards, bool faceUp, int ski
         else
             DrawCardBack(card.position.x, card.position.y);
     }
+}
+
+void m1::Tema1::DrawOpponentCard()
+{
+    const Card& card = opponentField.back();
+    if (opponentTurn == OpponentTurn::Moving) {
+        DrawCardBack(card.position.x, card.position.y);
+        return;
+    }
+
+    const float progress = flipTime / flipDuration;
+    const float angle = glm::radians(180.0f) * progress;
+    cardFlipTransform = ToMat4(Translate(card.position.x, card.position.y)) * RotateOY(angle);
+    if (progress < 0.5f) {
+        DrawCardBack(0.0f, 0.0f);
+    } else {
+        // Fata este orientata invers pe cealalta parte a cartii
+        cardFlipTransform *= ToMat4(Scale(-1.0f, 1.0f));
+        DrawCardFace(card, 0.0f, 0.0f);
+    }
+    cardFlipTransform = glm::mat4(1.0f);
 }
 
 void m1::Tema1::DrawDeck(float x, float y)
