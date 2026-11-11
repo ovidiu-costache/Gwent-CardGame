@@ -43,13 +43,15 @@ namespace m1
         bool CardsAtTargets(const std::vector<Card>& cards) const;
         void PlayOpponentCard();
         void UpdateOpponentTurn(float deltaTimeSeconds);
+        void ResolveTurnEffects();
+        int SumCardValues(const std::vector<Card>& cards, CardType type) const;
         void DrawShape(Mesh* mesh, float x, float y, float width, float height,
                        const glm::vec3& color, float angle = 0.0f);
         void DrawRect(float x, float y, float width, float height, const glm::vec3& color);
         void DrawPanel(float x, float y, float width, float height,
                        const glm::vec3& border, const glm::vec3& fill);
         void DrawBoard();
-        void DrawSide(float handY, float fieldY, float sideY, int health, const glm::vec3& accent);
+        void DrawSide(float handY, float fieldY, float sideY, int health, int shield, const glm::vec3& accent);
         void DrawCardRow(const std::vector<Card>& cards, bool faceUp, int skippedIndex = -1);
         void DrawOpponentCard();
         void DrawDeck(float x, float y);
@@ -65,6 +67,10 @@ namespace m1
         std::vector<Card> opponentHand;
         std::vector<Card> playerField;
         std::vector<Card> opponentField;
+        int playerHealth;
+        int opponentHealth;
+        int playerShield;
+        int opponentShield;
         int cardsDealt;
         float dealTime;
         bool dealingComplete;

@@ -106,6 +106,13 @@ namespace
         return point.x >= center.x - halfWidth && point.x <= center.x + halfWidth
             && point.y >= center.y - halfHeight && point.y <= center.y + halfHeight;
     }
+
+    void ApplyDamage(int damage, int& health, int& shield)
+    {
+        const int absorbed = std::min(damage, shield);
+        shield -= absorbed;
+        health = std::max(0, health - (damage - absorbed));
+    }
 }
 
 void m1::Tema1::Init()
@@ -199,6 +206,10 @@ void m1::Tema1::StartDealing()
     opponentHand.clear();
     playerField.clear();
     opponentField.clear();
+    playerHealth = maxHealth;
+    opponentHealth = maxHealth;
+    playerShield = 0;
+    opponentShield = 0;
     cardsDealt = 0;
     dealTime = 0.0f;
     dealingComplete = false;
@@ -306,9 +317,35 @@ void m1::Tema1::UpdateOpponentTurn(float deltaTimeSeconds)
         }
     } else if (opponentTurn == OpponentTurn::Flipping) {
         flipTime += deltaTimeSeconds;
-        if (flipTime >= flipDuration)
+        if (flipTime >= flipDuration) {
+            ResolveTurnEffects();
             opponentTurn = OpponentTurn::Idle;
+        }
     }
+}
+
+int m1::Tema1::SumCardValues(const std::vector<Card>& cards, CardType type) const
+{
+    int total = 0;
+    for (const Card& card : cards) {
+        if (card.type == type && card.value > 0)
+            total += card.value;
+    }
+    return total;
+}
+
+void m1::Tema1::ResolveTurnEffects()
+{
+    // Fiecare carte activa de pe tabla contribuie o data la faza ei
+    // Scutul nou se adauga la cel ramas din turele anterioare
+    playerShield += SumCardValues(playerField, CardType::Shield);
+    opponentShield += SumCardValues(opponentField, CardType::Shield);
+
+    ApplyDamage(SumCardValues(playerField, CardType::Damage), opponentHealth, opponentShield);
+    ApplyDamage(SumCardValues(opponentField, CardType::Damage), playerHealth, playerShield);
+
+    playerHealth = std::min(maxHealth, playerHealth + SumCardValues(playerField, CardType::Heal));
+    opponentHealth = std::min(maxHealth, opponentHealth + SumCardValues(opponentField, CardType::Heal));
 }
 
 void m1::Tema1::OnKeyPress(int key, int)
@@ -394,14 +431,17 @@ void m1::Tema1::DrawBoard()
 {
     const float middleY = logicHeight / 2.0f;
     DrawPanel(centerX, middleY, 15.5f, 8.5f, gold * 0.55f, ink);
-    DrawSide(opponentHandY, opponentFieldY, opponentSideY, 8, glm::vec3(0.82f, 0.43f, 0.34f));
-    DrawSide(playerHandY, playerFieldY, playerSideY, 10, glm::vec3(0.35f, 0.73f, 0.67f));
+    DrawSide(opponentHandY, opponentFieldY, opponentSideY, opponentHealth, opponentShield,
+             glm::vec3(0.82f, 0.43f, 0.34f));
+    DrawSide(playerHandY, playerFieldY, playerSideY, playerHealth, playerShield,
+             glm::vec3(0.35f, 0.73f, 0.67f));
 
     DrawRect(centerX, middleY, 14.8f, 0.035f, gold * 0.7f);
     DrawShape(square, centerX, middleY, 0.17f, 0.17f, gold, glm::radians(45.0f));
 }
 
-void m1::Tema1::DrawSide(float handY, float fieldY, float sideY, int health, const glm::vec3& accent)
+void m1::Tema1::DrawSide(float handY, float fieldY, float sideY, int health, int shield,
+                        const glm::vec3& accent)
 {
     DrawRect(centerX, sideY, 15.1f, 4.0f, accent * 0.16f);
     DrawPanel(centerX, handY, rowWidth, 1.70f, accent * 0.44f, ink);
@@ -409,13 +449,25 @@ void m1::Tema1::DrawSide(float handY, float fieldY, float sideY, int health, con
     DrawRect(centerX, fieldY, 11.1f, 0.022f, accent * 0.34f);
     DrawShape(square, centerX, fieldY, 0.35f, 0.35f, accent * 0.34f, glm::radians(45.0f));
 
-    const float healthX = logicWidth - deckX;
-    DrawPanel(healthX, sideY, 1.34f, 3.16f, accent * 0.42f, ink);
+    const float statusX = logicWidth - deckX;
+    const float healthX = statusX - 0.29f;
+    const float shieldX = statusX + 0.31f;
+    const glm::vec3 shieldColor(0.29f, 0.55f, 0.88f);
+    DrawPanel(statusX, sideY, 1.34f, 3.16f, accent * 0.42f, ink);
     DrawRect(healthX, sideY + 1.22f, 0.10f, 0.32f, accent);
     DrawRect(healthX, sideY + 1.22f, 0.32f, 0.10f, accent);
     for (int i = 0; i < maxHealth; ++i) {
         const float y = sideY - 1.20f + i * 0.22f;
-        DrawRect(healthX, y, 0.82f, 0.13f, i < health ? accent : accent * 0.30f);
+        DrawRect(healthX, y, 0.55f, 0.13f, i < health ? accent : accent * 0.30f);
+    }
+
+    DrawCardSymbol(CardType::Shield, shieldX, sideY + 1.22f);
+    // In pachetele actuale se pot acumula cel mult 58 de puncte de scut
+    const int shieldRows = 20;
+    for (int i = 0; i < shield; ++i) {
+        const float x = shieldX - 0.16f + (i / shieldRows) * 0.16f;
+        const float y = sideY - 1.20f + (i % shieldRows) * 0.11f;
+        DrawRect(x, y, 0.12f, 0.075f, shieldColor);
     }
 
     DrawPanel(deckX, sideY, 1.34f, 2.04f, accent * 0.42f, ink);
