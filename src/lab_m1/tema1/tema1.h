@@ -22,6 +22,11 @@ namespace m1
             Idle, Waiting, Moving, Flipping
         };
 
+        enum class GameResult
+        {
+            InProgress, PlayerWon, OpponentWon, Draw
+        };
+
         struct Card
         {
             CardType type;
@@ -44,7 +49,8 @@ namespace m1
         bool CardsAtTargets(const std::vector<Card>& cards) const;
         void PlayOpponentCard();
         void UpdateOpponentTurn(float deltaTimeSeconds);
-        void ResolveTurnEffects();
+        void ResolveTurnEffects(bool opponentPlayedCard);
+        void CheckGameOver();
         bool ApplyScorch(std::vector<Card>& cards, int targetValue);
         int UseWeatherCards(std::vector<Card>& cards, CardType type);
         void RemoveExhaustedCards(std::vector<Card>& cards, float y);
@@ -55,6 +61,7 @@ namespace m1
         void DrawPanel(float x, float y, float width, float height,
                        const glm::vec3& border, const glm::vec3& fill);
         void DrawBoard();
+        void DrawGameResult();
         void DrawSide(float handY, float fieldY, float sideY, int health, int shield, const glm::vec3& accent);
         void DrawCardRow(const std::vector<Card>& cards, bool faceUp, int skippedIndex = -1);
         void DrawOpponentCard();
@@ -78,6 +85,8 @@ namespace m1
         int cardsDealt;
         float dealTime;
         bool dealingComplete;
+        GameResult gameResult = GameResult::InProgress;
+        bool playerPlayedCard = false;
         OpponentTurn opponentTurn = OpponentTurn::Idle;
         float opponentWaitTime = 0.0f;
         float flipTime = 0.0f;
