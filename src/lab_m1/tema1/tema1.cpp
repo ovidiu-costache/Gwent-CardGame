@@ -425,8 +425,10 @@ void m1::Tema1::ResolveTurnEffects(bool opponentPlayedCard)
     ApplyDamage(SumCardValues(playerField, CardType::Damage), opponentHealth, opponentShield);
     ApplyDamage(SumCardValues(opponentField, CardType::Damage), playerHealth, playerShield);
 
-    playerHealth = std::min(maxHealth, playerHealth + SumCardValues(playerField, CardType::Heal));
-    opponentHealth = std::min(maxHealth, opponentHealth + SumCardValues(opponentField, CardType::Heal));
+    if (playerHealth > 0 && opponentHealth > 0) {
+        playerHealth = std::min(maxHealth, playerHealth + SumCardValues(playerField, CardType::Heal));
+        opponentHealth = std::min(maxHealth, opponentHealth + SumCardValues(opponentField, CardType::Heal));
+    }
 
     if (playerPlayedCard)
         playerField.back().effectCanceled = false;
@@ -585,9 +587,9 @@ void m1::Tema1::DrawSide(float handY, float fieldY, float sideY, int health, int
     DrawPanel(statusX, sideY, 1.34f, 3.16f, accent * 0.42f, ink);
     DrawRect(healthX, sideY + 1.22f, 0.10f, 0.32f, accent);
     DrawRect(healthX, sideY + 1.22f, 0.32f, 0.10f, accent);
-    for (int i = 0; i < maxHealth; ++i) {
+    for (int i = 0; i < health; ++i) {
         const float y = sideY - 1.20f + i * 0.22f;
-        DrawRect(healthX, y, 0.55f, 0.13f, i < health ? accent : accent * 0.30f);
+        DrawRect(healthX, y, 0.55f, 0.13f, accent);
     }
 
     DrawCardSymbol(CardType::Shield, shieldX, sideY + 1.22f);

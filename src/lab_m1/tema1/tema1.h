@@ -29,6 +29,13 @@ namespace m1
 
         struct Card
         {
+            Card() = default;
+
+            Card(CardType type, int value)
+                : type(type), value(value)
+            {
+            }
+
             CardType type;
             int value;
             glm::vec2 position{0.0f};

@@ -90,6 +90,17 @@
 - Studentul a confirmat testele finale în executabilul obișnuit, cu mouse și tastatură fizice. A verificat detectarea și afișarea finalului, inclusiv remiza cu ambele vieți la 0, rezultatul corect în titlul ferestrei, blocarea comenzilor jucătorului după final, restartul cu **R** și randarea corectă după redimensionare. Studentul a aprobat implementarea C++ a etapei 9.
 - Limitare cunoscută a frameworkului. Când apăsarea și eliberarea sunt procesate în același cadru, o tragere rapidă sau comanda **R** poate fi pierdută. Cazul a fost reprodus prin callbackuri. Cu evenimentele procesate în cadre separate, ambele comenzi au funcționat. Tragerile și comanda **R** injectate prin Windows în testul automat nu au produs o acțiune observabilă.
 
+## Corecții după auditul final
+
+- `ResolveTurnEffects()` aplică ambele atacuri cu scuturile active, apoi aplică Heal doar dacă ambele vieți sunt pozitive. La zero, rezultatul folosește viețile de după Damage. Verificarea de final rămâne după eliminarea cărților epuizate, inclusiv la ultima pereche.
+- `Card(CardType, int)` inițializează tipul și valoarea pentru listele pachetelor în C++11. Pozițiile pornesc la (0, 0), iar `effectCanceled` la `false`. `DrawSide()` desenează câte un dreptunghi pentru fiecare punct de viață rămas.
+- Buildul Debug x64 a compilat și a linkat. Pasul post-build pentru joncțiuni a fost blocat în prima rulare. Reluarea a refăcut ambele joncțiuni și a ieșit cu codul 0.
+- În testul OpenGL 3.3, toate perechile sunt în ordinea jucător–adversar. Damage 5 prin Shield 2, cu Heal 3 la ambele părți, a dat viață 0–7 și scut 0–0, conform așteptărilor. Damage 4 de ambele părți, cu Heal 2 și 3, a dat 0–0 și remiză. Când ambele vieți au rămas pozitive după Damage, Heal a dat 10–5, cu scut 1–0.
+- Ultima pereche Damage 2 contra Heal 1 a încheiat partida cu mâini 0–0, viață 10–9 și victoria jucătorului. Ultima pereche cu Heal 1 la ambele părți a dat 6–7 și victoria adversarului, respectiv 9–9 și remiză. Titlul și simbolul au corespuns tuturor rezultatelor. După fiecare rezultat, **R** a readus viața la 10–10, scutul la 0–0 și a redistribuit 10–10 cărți.
+- Scorch 2 a blocat Damage 2 din tura curentă, iar Damage 5 de pe tablă a lăsat viețile la 5–10. Clear Weather 1 a fost eliminat și a păstrat ambele Frost la V = 3. Tura următoare a lăsat ambele Frost la V = 1, a eliminat Shield 1 și a redus Damage 2 la 1. Testul cu callbackuri GLFW a trecut 48 de partide, dintre care 32 cu pachetele originale și 16 cu mâini inegale. Au rezultat 344 de ture, 21 de victorii ale jucătorului, 18 ale adversarului și 9 remize.
+- Clang a verificat declarația `Card` cu `-std=c++11 -pedantic-errors` și `glm::vec2` din proiect. GLM a folosit modul său C++03 doar în testul izolat, pentru a evita un header MSVC care cere C++14. Declarația inițială a fost respinsă, iar cea corectată a trecut. Verificarea valorilor efective cu MSVC și GLM din proiect a ieșit cu codul 0.
+- Capturile OpenGL la 960 × 540 au arătat 10–10 segmente la început și 0–7 după atacul letal. Citirea pixelilor a confirmat și 0–0 la remiză, respectiv 10–5 la 960 × 540 și 720 × 650. Pozițiile pierdute aveau culoarea panoului, iar dreptunghiul de scut și-a păstrat culoarea.
+
 ## Cerințe de bază (150p)
 
 Versiunea Gwent de bază este implementată integral.
