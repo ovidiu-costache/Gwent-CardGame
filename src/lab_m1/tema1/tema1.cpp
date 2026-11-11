@@ -20,17 +20,18 @@ namespace
     constexpr float playerSideY = 2.37f;
     constexpr float opponentSideY = logicHeight - playerSideY;
     constexpr float deckX = 14.77f;
+
     constexpr int initialHandSize = 10;
     constexpr float dealInterval = 0.30f;
     constexpr float opponentDelay = 1.0f;
     constexpr float flipDuration = 0.60f;
     constexpr int maxHealth = 10;
 
-    const glm::vec3 ink(0.07f, 0.09f, 0.13f);
-    const glm::vec3 ivory(0.96f, 0.94f, 0.86f);
-    const glm::vec3 gold(0.67f, 0.54f, 0.32f);
-    const glm::vec3 playerAccent(0.35f, 0.73f, 0.67f);
-    const glm::vec3 opponentAccent(0.82f, 0.43f, 0.34f);
+    const glm::vec3 ink(0.05f, 0.10f, 0.15f);
+    const glm::vec3 ivory(0.95f, 0.95f, 0.85f);
+    const glm::vec3 gold(0.65f, 0.55f, 0.30f);
+    const glm::vec3 playerAccent(0.35f, 0.75f, 0.65f);
+    const glm::vec3 opponentAccent(0.80f, 0.45f, 0.35f);
 
     // Scriu valorile pe coloane
     glm::mat3 Translate(float x, float y)
@@ -42,8 +43,9 @@ namespace
 
     glm::mat3 Rotate(float angle)
     {
-        const float c = std::cos(angle);
-        const float s = std::sin(angle);
+        float c = std::cos(angle);
+        float s = std::sin(angle);
+
         return glm::mat3(c, s, 0,
                          -s, c, 0,
                          0, 0, 1);
@@ -51,8 +53,9 @@ namespace
 
     glm::mat4 RotateOY(float angle)
     {
-        const float c = std::cos(angle);
-        const float s = std::sin(angle);
+        float c = std::cos(angle);
+        float s = std::sin(angle);
+
         return glm::mat4(c, 0, -s, 0,
                          0, 1, 0, 0,
                          s, 0, c, 0,
@@ -77,8 +80,9 @@ namespace
 
     float GetViewportScale(int width, int height, glm::vec2& offset)
     {
-        const float scale = std::min(width / logicWidth, height / logicHeight);
+        float scale = std::min(width / logicWidth, height / logicHeight);
         offset = glm::vec2(width - logicWidth * scale, height - logicHeight * scale) / 2.0f;
+
         return scale;
     }
 
@@ -87,31 +91,36 @@ namespace
         GLFWwindow* handle = glfwGetCurrentContext();
         int windowWidth, windowHeight;
         int width, height;
+
         glfwGetWindowSize(handle, &windowWidth, &windowHeight);
         glfwGetFramebufferSize(handle, &width, &height);
-        if (windowWidth <= 0 || windowHeight <= 0 || width <= 0 || height <= 0)
+
+        if (windowWidth <= 0 || windowHeight <= 0 || width <= 0 || height <= 0) {
             return false;
+        }
 
         // Trec in pixeli de framebuffer cu originea in stanga jos
-        const float x = float(mouseX) * width / windowWidth;
-        const float y = height - float(mouseY) * height / windowHeight;
+        float x = float(mouseX) * width / windowWidth;
+        float y = height - float(mouseY) * height / windowHeight;
+
         glm::vec2 offset;
-        const float scale = GetViewportScale(width, height, offset);
+        float scale = GetViewportScale(width, height, offset);
         mouse = (glm::vec2(x, y) - offset) / scale;
+
         return true;
     }
 
     bool PointInRect(const glm::vec2& point, const glm::vec2& center, float width, float height)
     {
-        const float halfWidth = width / 2.0f;
-        const float halfHeight = height / 2.0f;
+        float halfWidth = width / 2.0f;
+        float halfHeight = height / 2.0f;
         return point.x >= center.x - halfWidth && point.x <= center.x + halfWidth
             && point.y >= center.y - halfHeight && point.y <= center.y + halfHeight;
     }
 
     void ApplyDamage(int damage, int& health, int& shield)
     {
-        const int absorbed = std::min(damage, shield);
+        int absorbed = std::min(damage, shield);
         shield -= absorbed;
         health = std::max(0, health - (damage - absorbed));
     }
@@ -120,15 +129,17 @@ namespace
 void m1::Tema1::Init()
 {
     GetCameraInput()->SetActive(false);
+
     colorShader = shaders.at("Color");
     colorLocation = colorShader->GetUniformLocation("color");
 
-    const std::vector<VertexFormat> vertices = {
+    std::vector<VertexFormat> vertices = {
         VertexFormat(glm::vec3(-0.5f, -0.5f, 0)),
         VertexFormat(glm::vec3( 0.5f, -0.5f, 0)),
         VertexFormat(glm::vec3( 0.5f,  0.5f, 0)),
         VertexFormat(glm::vec3(-0.5f,  0.5f, 0))
     };
+
     square = new Mesh("tema1_square");
     square->InitFromData(vertices, { 0, 1, 2, 0, 2, 3 });
     AddMeshToList(square);
@@ -148,31 +159,35 @@ void m1::Tema1::Update(float deltaTimeSeconds)
 {
     int width, height;
     glfwGetFramebufferSize(glfwGetCurrentContext(), &width, &height);
-    if (width <= 0 || height <= 0)
-        return;
 
-    const float blend = std::min(0.5f, 8.0f * deltaTimeSeconds);
+    if (width <= 0 || height <= 0) {
+        return;
+    }
+
+    float blend = std::min(0.5f, 8.0f * deltaTimeSeconds);
     UpdateCardPositions(playerHand, blend, selectedCardIndex);
     UpdateCardPositions(opponentHand, blend);
     UpdateCardPositions(opponentField, blend);
+
     // Pauza incepe din cadrul urmator celui in care se aseaza cartile
     UpdateOpponentTurn(deltaTimeSeconds);
     UpdateCardPositions(playerField, blend);
 
-    if (!dealingComplete && cardsDealt == initialHandSize)
+    if (!dealingComplete && cardsDealt == initialHandSize) {
         dealingComplete = CardsAtTargets(playerHand) && CardsAtTargets(opponentHand);
+    }
 
     // Desenez cartile noi la pachet in primul cadru
     UpdateDealing(deltaTimeSeconds);
 
-    ClearScreen(glm::vec3(0.045f, 0.055f, 0.075f));
+    ClearScreen(glm::vec3(0.05f, 0.05f, 0.10f));
     glViewport(0, 0, width, height);
 
     // Centrez spatiul logic fara sa-l deformez
     glm::vec2 offset;
-    const float scale = GetViewportScale(width, height, offset);
-    const glm::mat3 viewport = Translate(offset.x, offset.y) * Scale(scale, scale);
-    const glm::mat4 projection = glm::ortho(0.0f, float(width), 0.0f, float(height)) * ToMat4(viewport);
+    float scale = GetViewportScale(width, height, offset);
+    glm::mat3 viewport = Translate(offset.x, offset.y) * Scale(scale, scale);
+    glm::mat4 projection = glm::ortho(0.0f, float(width), 0.0f, float(height)) * ToMat4(viewport);
     const glm::mat4 view(1.0f);
 
     colorShader->Use();
@@ -182,21 +197,29 @@ void m1::Tema1::Update(float deltaTimeSeconds)
     // Suprapun formele in ordinea desenarii
     glDisable(GL_DEPTH_TEST);
     DrawBoard();
-    const bool opponentCardAnimating = opponentTurn == OpponentTurn::Moving
-                                    || opponentTurn == OpponentTurn::Flipping;
-    const int opponentCardIndex = opponentCardAnimating ? int(opponentField.size()) - 1 : -1;
+
+    int opponentCardIndex = -1;
+    if (opponentTurn == OpponentTurn::Moving || opponentTurn == OpponentTurn::Flipping) {
+        opponentCardIndex = int(opponentField.size()) - 1;
+    }
+
     DrawCardRow(opponentField, true, opponentCardIndex);
     DrawCardRow(playerField, true);
     DrawCardRow(opponentHand, false);
-    if (opponentCardIndex >= 0)
+    if (opponentCardIndex >= 0) {
         DrawOpponentCard();
+    }
+
     DrawCardRow(playerHand, true, selectedCardIndex);
     if (selectedCardIndex >= 0) {
         const Card& card = playerHand[selectedCardIndex];
         DrawCardFace(card, card.position.x, card.position.y);
     }
-    if (gameResult != GameResult::InProgress)
+
+    if (gameResult != GameResult::InProgress) {
         DrawGameResult();
+    }
+
     glEnable(GL_DEPTH_TEST);
 }
 
@@ -206,31 +229,38 @@ void m1::Tema1::StartDealing()
     playerPlayedCard = false;
     selectedCardIndex = -1;
     dragOffset = glm::vec2(0.0f);
+
     opponentTurn = OpponentTurn::Idle;
     opponentWaitTime = 0.0f;
     flipTime = 0.0f;
+
     playerHand.clear();
     opponentHand.clear();
     playerField.clear();
     opponentField.clear();
+
     playerHealth = maxHealth;
     opponentHealth = maxHealth;
     playerShield = 0;
     opponentShield = 0;
+
     cardsDealt = 0;
     dealTime = 0.0f;
     dealingComplete = false;
+
     glfwSetWindowTitle(glfwGetCurrentContext(), "Tema 1 - Gwent");
 }
 
 void m1::Tema1::UpdateDealing(float deltaTimeSeconds)
 {
-    if (cardsDealt >= initialHandSize)
+    if (cardsDealt >= initialHandSize) {
         return;
+    }
 
     dealTime += deltaTimeSeconds;
-    if (dealTime < dealInterval)
+    if (dealTime < dealInterval) {
         return;
+    }
 
     static const Card playerDeck[initialHandSize] = {
         { CardType::Damage, 5 }, { CardType::Heal, 3 },
@@ -239,6 +269,7 @@ void m1::Tema1::UpdateDealing(float deltaTimeSeconds)
         { CardType::Damage, 3 }, { CardType::Shield, 2 },
         { CardType::Heal, 4 }, { CardType::Scorch, 1 }
     };
+
     static const Card opponentDeck[initialHandSize] = {
         { CardType::Shield, 3 }, { CardType::Damage, 4 },
         { CardType::Heal, 2 }, { CardType::FrostWeather, 1 },
@@ -249,7 +280,7 @@ void m1::Tema1::UpdateDealing(float deltaTimeSeconds)
 
     DealCard(playerHand, playerDeck[cardsDealt], playerSideY, playerHandY);
     DealCard(opponentHand, opponentDeck[cardsDealt], opponentSideY, opponentHandY);
-    ++cardsDealt;
+    cardsDealt++;
     dealTime = 0.0f;
 }
 
@@ -257,61 +288,74 @@ void m1::Tema1::DealCard(std::vector<Card>& hand, Card card, float deckY, float 
 {
     card.position = glm::vec2(deckX, deckY);
     hand.push_back(card);
+
     ArrangeCards(hand, handY);
 }
 
 void m1::Tema1::ArrangeCards(std::vector<Card>& cards, float y)
 {
-    if (cards.empty())
+    if (cards.empty()) {
         return;
+    }
 
-    const float gaps = float(cards.size() - 1);
-    const float availableSpan = rowWidth - cardWidth - 0.24f;
-    const float spacing = std::min(cardWidth + 0.12f, availableSpan / std::max(1.0f, gaps));
-    const float firstX = centerX - gaps * spacing / 2.0f;
-    for (size_t i = 0; i < cards.size(); ++i)
+    float gaps = float(cards.size() - 1);
+    float availableSpan = rowWidth - cardWidth - 0.24f;
+    float spacing = std::min(cardWidth + 0.12f, availableSpan / std::max(1.0f, gaps));
+    float firstX = centerX - gaps * spacing / 2.0f;
+
+    for (size_t i = 0; i < cards.size(); i++) {
         cards[i].targetPosition = glm::vec2(firstX + float(i) * spacing, y);
+    }
 }
 
 void m1::Tema1::UpdateCardPositions(std::vector<Card>& cards, float blend, int skippedIndex)
 {
-    for (int i = 0; i < int(cards.size()); ++i) {
-        if (i == skippedIndex)
+    for (int i = 0; i < int(cards.size()); i++) {
+        if (i == skippedIndex) {
             continue;
+        }
 
         Card& card = cards[i];
         card.position = glm::mix(card.position, card.targetPosition, blend);
-        if (glm::length(card.targetPosition - card.position) < 0.005f)
+        if (glm::length(card.targetPosition - card.position) < 0.005f) {
             card.position = card.targetPosition;
+        }
     }
 }
 
 bool m1::Tema1::CardsAtTargets(const std::vector<Card>& cards) const
 {
     for (const Card& card : cards) {
-        if (card.position != card.targetPosition)
+        if (card.position != card.targetPosition) {
             return false;
+        }
     }
+
     return true;
 }
 
 void m1::Tema1::PlayOpponentCard()
 {
-    if (opponentHand.empty())
+    if (opponentHand.empty()) {
         return;
+    }
 
-    const int index = std::rand() % int(opponentHand.size());
+    int index = std::rand() % int(opponentHand.size());
+
     opponentField.push_back(opponentHand[index]);
     opponentHand.erase(opponentHand.begin() + index);
+
     ArrangeCards(opponentHand, opponentHandY);
     ArrangeCards(opponentField, opponentFieldY);
+
     opponentTurn = OpponentTurn::Moving;
 }
 
 void m1::Tema1::UpdateOpponentTurn(float deltaTimeSeconds)
 {
-    if (!dealingComplete || gameResult != GameResult::InProgress)
+    if (!dealingComplete || gameResult != GameResult::InProgress) {
         return;
+    }
 
     if (opponentTurn == OpponentTurn::Idle && playerHand.empty()) {
         if (opponentHand.empty()) {
@@ -324,8 +368,9 @@ void m1::Tema1::UpdateOpponentTurn(float deltaTimeSeconds)
     }
 
     if (opponentTurn == OpponentTurn::Waiting) {
-        if (!CardsAtTargets(playerField))
+        if (!CardsAtTargets(playerField)) {
             return;
+        }
 
         if (opponentHand.empty()) {
             ResolveTurnEffects(false);
@@ -333,8 +378,9 @@ void m1::Tema1::UpdateOpponentTurn(float deltaTimeSeconds)
         }
 
         opponentWaitTime += deltaTimeSeconds;
-        if (opponentWaitTime >= opponentDelay)
+        if (opponentWaitTime >= opponentDelay) {
             PlayOpponentCard();
+        }
     } else if (opponentTurn == OpponentTurn::Moving) {
         const Card& card = opponentField.back();
         if (card.position == card.targetPosition) {
@@ -343,78 +389,105 @@ void m1::Tema1::UpdateOpponentTurn(float deltaTimeSeconds)
         }
     } else if (opponentTurn == OpponentTurn::Flipping) {
         flipTime += deltaTimeSeconds;
-        if (flipTime >= flipDuration)
+        if (flipTime >= flipDuration) {
             ResolveTurnEffects(true);
+        }
     }
 }
 
 bool m1::Tema1::ApplyScorch(std::vector<Card>& cards, int targetValue)
 {
     bool canceled = false;
+
     for (Card& card : cards) {
         if (card.type == CardType::Scorch && card.value > 0 && targetValue >= card.value) {
-            --card.value;
+            card.value--;
             canceled = true;
         }
     }
+
     return canceled;
 }
 
 int m1::Tema1::UseWeatherCards(std::vector<Card>& cards, CardType type)
 {
     int count = 0;
+
     for (Card& card : cards) {
         if (card.type == type && card.value > 0 && !card.effectCanceled) {
-            --card.value;
-            ++count;
+            card.value--;
+            count++;
         }
     }
+
     return count;
 }
 
 void m1::Tema1::RemoveExhaustedCards(std::vector<Card>& cards, float y)
 {
     const int oldSize = int(cards.size());
-    for (int i = oldSize - 1; i >= 0; --i) {
-        if (cards[i].value == 0)
+
+    for (int i = oldSize - 1; i >= 0; i--) {
+        if (cards[i].value == 0) {
             cards.erase(cards.begin() + i);
+        }
     }
-    if (int(cards.size()) != oldSize)
+
+    if (int(cards.size()) != oldSize) {
         ArrangeCards(cards, y);
+    }
 }
 
 int m1::Tema1::SumCardValues(const std::vector<Card>& cards, CardType type) const
 {
     int total = 0;
+
     for (const Card& card : cards) {
-        if (card.type == type && card.value > 0 && !card.effectCanceled)
+        if (card.type == type && card.value > 0 && !card.effectCanceled) {
             total += card.value;
+        }
     }
+
     return total;
 }
 
 void m1::Tema1::ResolveTurnEffects(bool opponentPlayedCard)
 {
     // Ultima carte este o tinta pentru Scorch doar daca a fost jucata acum
-    const int playerValue = playerPlayedCard ? playerField.back().value : 0;
-    const int opponentValue = opponentPlayedCard ? opponentField.back().value : 0;
-    const bool opponentCardCanceled = ApplyScorch(playerField, opponentValue);
-    const bool playerCardCanceled = ApplyScorch(opponentField, playerValue);
-    if (playerPlayedCard)
-        playerField.back().effectCanceled = playerCardCanceled;
-    if (opponentPlayedCard)
-        opponentField.back().effectCanceled = opponentCardCanceled;
+    int playerValue = 0;
+    int opponentValue = 0;
 
-    const int playerClear = UseWeatherCards(playerField, CardType::ClearWeather);
-    const int opponentClear = UseWeatherCards(opponentField, CardType::ClearWeather);
+    if (playerPlayedCard) {
+        playerValue = playerField.back().value;
+    }
+    if (opponentPlayedCard) {
+        opponentValue = opponentField.back().value;
+    }
+
+    bool opponentCardCanceled = ApplyScorch(playerField, opponentValue);
+    bool playerCardCanceled = ApplyScorch(opponentField, playerValue);
+
+    if (playerPlayedCard) {
+        playerField.back().effectCanceled = playerCardCanceled;
+    }
+    if (opponentPlayedCard) {
+        opponentField.back().effectCanceled = opponentCardCanceled;
+    }
+
+    int playerClear = UseWeatherCards(playerField, CardType::ClearWeather);
+    int opponentClear = UseWeatherCards(opponentField, CardType::ClearWeather);
+
     if (playerClear == 0 && opponentClear == 0) {
         // Numar ambele efecte de inghet inainte de a reduce valorile adverse
-        const int playerFrost = UseWeatherCards(playerField, CardType::FrostWeather);
-        const int opponentFrost = UseWeatherCards(opponentField, CardType::FrostWeather);
-        for (Card& card : playerField)
+        int playerFrost = UseWeatherCards(playerField, CardType::FrostWeather);
+        int opponentFrost = UseWeatherCards(opponentField, CardType::FrostWeather);
+
+        for (Card& card : playerField) {
             card.value = std::max(0, card.value - opponentFrost);
-        for (Card& card : opponentField)
+        }
+        for (Card& card : opponentField) {
             card.value = std::max(0, card.value - playerFrost);
+        }
     }
 
     // Fiecare carte activa de pe tabla contribuie o data la faza ei
@@ -430,22 +503,27 @@ void m1::Tema1::ResolveTurnEffects(bool opponentPlayedCard)
         opponentHealth = std::min(maxHealth, opponentHealth + SumCardValues(opponentField, CardType::Heal));
     }
 
-    if (playerPlayedCard)
+    if (playerPlayedCard) {
         playerField.back().effectCanceled = false;
-    if (opponentPlayedCard)
+    }
+    if (opponentPlayedCard) {
         opponentField.back().effectCanceled = false;
+    }
+
     RemoveExhaustedCards(playerField, playerFieldY);
     RemoveExhaustedCards(opponentField, opponentFieldY);
 
     playerPlayedCard = false;
     opponentTurn = OpponentTurn::Idle;
+
     CheckGameOver();
 }
 
 void m1::Tema1::CheckGameOver()
 {
-    if (playerHealth > 0 && opponentHealth > 0 && (!playerHand.empty() || !opponentHand.empty()))
+    if (playerHealth > 0 && opponentHealth > 0 && (!playerHand.empty() || !opponentHand.empty())) {
         return;
+    }
 
     const char* title;
     if (playerHealth > opponentHealth) {
@@ -458,27 +536,30 @@ void m1::Tema1::CheckGameOver()
         gameResult = GameResult::Draw;
         title = "Tema 1 - Gwent | Remiza | R: restart";
     }
+
     glfwSetWindowTitle(glfwGetCurrentContext(), title);
 }
 
 void m1::Tema1::OnKeyPress(int key, int)
 {
-    if (key == GLFW_KEY_R)
+    if (key == GLFW_KEY_R) {
         StartDealing();
+    }
 }
 
 void m1::Tema1::OnMouseBtnPress(int mouseX, int mouseY, int button, int)
 {
-    if (!IS_BIT_SET(button, GLFW_MOUSE_BUTTON_LEFT) || !dealingComplete
-        || gameResult != GameResult::InProgress || selectedCardIndex >= 0
-        || opponentTurn != OpponentTurn::Idle)
+    if (!IS_BIT_SET(button, GLFW_MOUSE_BUTTON_LEFT) || !dealingComplete || gameResult != GameResult::InProgress
+        || selectedCardIndex >= 0 || opponentTurn != OpponentTurn::Idle) {
         return;
+    }
 
     glm::vec2 mouse;
-    if (!MouseToLogic(mouseX, mouseY, mouse))
+    if (!MouseToLogic(mouseX, mouseY, mouse)) {
         return;
+    }
 
-    for (int i = int(playerHand.size()) - 1; i >= 0; --i) {
+    for (int i = int(playerHand.size()) - 1; i >= 0; i--) {
         const Card& card = playerHand[i];
         if (PointInRect(mouse, card.position, cardWidth, cardHeight)) {
             selectedCardIndex = i;
@@ -490,26 +571,30 @@ void m1::Tema1::OnMouseBtnPress(int mouseX, int mouseY, int button, int)
 
 void m1::Tema1::OnMouseMove(int mouseX, int mouseY, int, int)
 {
-    if (selectedCardIndex < 0)
+    if (selectedCardIndex < 0) {
         return;
+    }
 
     glm::vec2 mouse;
-    if (MouseToLogic(mouseX, mouseY, mouse))
+    if (MouseToLogic(mouseX, mouseY, mouse)) {
         playerHand[selectedCardIndex].position = mouse + dragOffset;
+    }
 }
 
 void m1::Tema1::OnMouseBtnRelease(int mouseX, int mouseY, int button, int)
 {
-    if (!IS_BIT_SET(button, GLFW_MOUSE_BUTTON_LEFT) || selectedCardIndex < 0)
+    if (!IS_BIT_SET(button, GLFW_MOUSE_BUTTON_LEFT) || selectedCardIndex < 0) {
         return;
+    }
 
     glm::vec2 mouse;
-    if (MouseToLogic(mouseX, mouseY, mouse)
-        && PointInRect(mouse, glm::vec2(centerX, playerFieldY), rowWidth, fieldHeight)) {
+    if (MouseToLogic(mouseX, mouseY, mouse) && PointInRect(mouse, glm::vec2(centerX, playerFieldY), rowWidth, fieldHeight)) {
         playerField.push_back(playerHand[selectedCardIndex]);
         playerHand.erase(playerHand.begin() + selectedCardIndex);
+
         ArrangeCards(playerHand, playerHandY);
         ArrangeCards(playerField, playerFieldY);
+
         playerPlayedCard = true;
         opponentWaitTime = 0.0f;
         opponentTurn = OpponentTurn::Waiting;
@@ -521,8 +606,9 @@ void m1::Tema1::OnMouseBtnRelease(int mouseX, int mouseY, int button, int)
 void m1::Tema1::DrawShape(Mesh* mesh, float x, float y, float width, float height,
                          const glm::vec3& color, float angle)
 {
-    const glm::mat4 model = cardFlipTransform
+    glm::mat4 model = cardFlipTransform
                           * ToMat4(Translate(x, y) * Rotate(angle) * Scale(width, height));
+
     glUniformMatrix4fv(colorShader->loc_model_matrix, 1, GL_FALSE, glm::value_ptr(model));
     glUniform3fv(colorLocation, 1, glm::value_ptr(color));
     mesh->Render();
@@ -542,8 +628,9 @@ void m1::Tema1::DrawPanel(float x, float y, float width, float height,
 
 void m1::Tema1::DrawBoard()
 {
-    const float middleY = logicHeight / 2.0f;
+    float middleY = logicHeight / 2.0f;
     DrawPanel(centerX, middleY, 15.5f, 8.5f, gold * 0.55f, ink);
+
     DrawSide(opponentHandY, opponentFieldY, opponentSideY, opponentHealth, opponentShield, opponentAccent);
     DrawSide(playerHandY, playerFieldY, playerSideY, playerHealth, playerShield, playerAccent);
 
@@ -553,7 +640,8 @@ void m1::Tema1::DrawBoard()
 
 void m1::Tema1::DrawGameResult()
 {
-    const float y = logicHeight / 2.0f;
+    float y = logicHeight / 2.0f;
+
     if (gameResult == GameResult::Draw) {
         DrawPanel(centerX, y, 2.20f, 0.48f, gold, ink);
         DrawRect(centerX, y + 0.055f, 0.30f, 0.045f, ivory);
@@ -562,13 +650,22 @@ void m1::Tema1::DrawGameResult()
     }
 
     // Sageata indica jumatatea castigatorului
-    const bool playerWon = gameResult == GameResult::PlayerWon;
-    const glm::vec3& accent = playerWon ? playerAccent : opponentAccent;
-    const float direction = playerWon ? -1.0f : 1.0f;
+    glm::vec3 accent;
+    float direction;
+    float angle;
+    if (gameResult == GameResult::PlayerWon) {
+        accent = playerAccent;
+        direction = -1.0f;
+        angle = glm::radians(180.0f);
+    } else {
+        accent = opponentAccent;
+        direction = 1.0f;
+        angle = 0.0f;
+    }
+
     DrawPanel(centerX, y, 2.20f, 0.48f, accent, ink);
     DrawRect(centerX, y - direction * 0.055f, 0.085f, 0.16f, accent);
-    DrawShape(triangle, centerX, y + direction * 0.065f, 0.32f, 0.19f, accent,
-              playerWon ? glm::radians(180.0f) : 0.0f);
+    DrawShape(triangle, centerX, y + direction * 0.065f, 0.32f, 0.19f, accent, angle);
 }
 
 void m1::Tema1::DrawSide(float handY, float fieldY, float sideY, int health, int shield,
@@ -580,24 +677,25 @@ void m1::Tema1::DrawSide(float handY, float fieldY, float sideY, int health, int
     DrawRect(centerX, fieldY, 11.1f, 0.022f, accent * 0.34f);
     DrawShape(square, centerX, fieldY, 0.35f, 0.35f, accent * 0.34f, glm::radians(45.0f));
 
-    const float statusX = logicWidth - deckX;
-    const float healthX = statusX - 0.29f;
-    const float shieldX = statusX + 0.31f;
-    const glm::vec3 shieldColor(0.29f, 0.55f, 0.88f);
+    float statusX = logicWidth - deckX;
+    float healthX = statusX - 0.29f;
+    float shieldX = statusX + 0.31f;
+    const glm::vec3 shieldColor(0.30f, 0.55f, 0.90f);
+
     DrawPanel(statusX, sideY, 1.34f, 3.16f, accent * 0.42f, ink);
     DrawRect(healthX, sideY + 1.22f, 0.10f, 0.32f, accent);
     DrawRect(healthX, sideY + 1.22f, 0.32f, 0.10f, accent);
-    for (int i = 0; i < health; ++i) {
-        const float y = sideY - 1.20f + i * 0.22f;
+    for (int i = 0; i < health; i++) {
+        float y = sideY - 1.20f + i * 0.22f;
         DrawRect(healthX, y, 0.55f, 0.13f, accent);
     }
 
     DrawCardSymbol(CardType::Shield, shieldX, sideY + 1.22f);
     // In pachetele actuale se pot acumula cel mult 58 de puncte de scut
     const int shieldRows = 20;
-    for (int i = 0; i < shield; ++i) {
-        const float x = shieldX - 0.16f + (i / shieldRows) * 0.16f;
-        const float y = sideY - 1.20f + (i % shieldRows) * 0.11f;
+    for (int i = 0; i < shield; i++) {
+        float x = shieldX - 0.16f + (i / shieldRows) * 0.16f;
+        float y = sideY - 1.20f + (i % shieldRows) * 0.11f;
         DrawRect(x, y, 0.12f, 0.075f, shieldColor);
     }
 
@@ -607,15 +705,17 @@ void m1::Tema1::DrawSide(float handY, float fieldY, float sideY, int health, int
 
 void m1::Tema1::DrawCardRow(const std::vector<Card>& cards, bool faceUp, int skippedIndex)
 {
-    for (int i = 0; i < int(cards.size()); ++i) {
-        if (i == skippedIndex)
+    for (int i = 0; i < int(cards.size()); i++) {
+        if (i == skippedIndex) {
             continue;
+        }
 
         const Card& card = cards[i];
-        if (faceUp)
+        if (faceUp) {
             DrawCardFace(card, card.position.x, card.position.y);
-        else
+        } else {
             DrawCardBack(card.position.x, card.position.y);
+        }
     }
 }
 
@@ -627,9 +727,10 @@ void m1::Tema1::DrawOpponentCard()
         return;
     }
 
-    const float progress = flipTime / flipDuration;
-    const float angle = glm::radians(180.0f) * progress;
+    float progress = flipTime / flipDuration;
+    float angle = glm::radians(180.0f) * progress;
     cardFlipTransform = ToMat4(Translate(card.position.x, card.position.y)) * RotateOY(angle);
+
     if (progress < 0.5f) {
         DrawCardBack(0.0f, 0.0f);
     } else {
@@ -637,6 +738,7 @@ void m1::Tema1::DrawOpponentCard()
         cardFlipTransform *= ToMat4(Scale(-1.0f, 1.0f));
         DrawCardFace(card, 0.0f, 0.0f);
     }
+
     cardFlipTransform = glm::mat4(1.0f);
 }
 
@@ -649,12 +751,15 @@ void m1::Tema1::DrawDeck(float x, float y)
 
 void m1::Tema1::DrawCardBack(float x, float y)
 {
-    const glm::vec3 back(0.16f, 0.19f, 0.29f);
+    const glm::vec3 back(0.15f, 0.20f, 0.30f);
+
     DrawPanel(x, y, cardWidth, cardHeight, gold, back);
     DrawPanel(x, y, 0.81f, 1.23f, gold * 0.58f, back);
+
     DrawShape(square, x, y, 0.40f, 0.40f, gold, glm::radians(45.0f));
     DrawShape(square, x, y, 0.27f, 0.27f, back, glm::radians(45.0f));
     DrawShape(square, x, y, 0.13f, 0.13f, gold, glm::radians(45.0f));
+
     DrawRect(x, y + 0.43f, 0.22f, 0.035f, gold);
     DrawRect(x, y - 0.43f, 0.22f, 0.035f, gold);
 }
@@ -663,29 +768,55 @@ void m1::Tema1::DrawCardFace(const Card& card, float x, float y)
 {
     glm::vec3 body;
     switch (card.type) {
-        case CardType::Damage:       body = glm::vec3(0.79f, 0.25f, 0.25f); break;
-        case CardType::Heal:         body = glm::vec3(0.31f, 0.68f, 0.38f); break;
-        case CardType::Shield:       body = glm::vec3(0.29f, 0.55f, 0.88f); break;
-        case CardType::Scorch:       body = glm::vec3(0.65f, 0.39f, 0.79f); break;
-        case CardType::FrostWeather: body = glm::vec3(0.95f, 0.97f, 1.00f); break;
-        case CardType::ClearWeather: body = glm::vec3(0.95f, 0.75f, 0.24f); break;
+        case CardType::Damage:
+            body = glm::vec3(0.80f, 0.25f, 0.25f);
+            break;
+
+        case CardType::Heal:
+            body = glm::vec3(0.30f, 0.70f, 0.40f);
+            break;
+
+        case CardType::Shield:
+            body = glm::vec3(0.30f, 0.55f, 0.90f);
+            break;
+
+        case CardType::Scorch:
+            body = glm::vec3(0.65f, 0.40f, 0.80f);
+            break;
+
+        case CardType::FrostWeather:
+            body = glm::vec3(0.95f, 0.95f, 1.00f);
+            break;
+
+        case CardType::ClearWeather:
+            body = glm::vec3(0.95f, 0.75f, 0.25f);
+            break;
     }
+
     DrawPanel(x, y, cardWidth, cardHeight, gold, body);
 
-    const bool temporary = card.type == CardType::Scorch || card.type == CardType::FrostWeather
-                          || card.type == CardType::ClearWeather;
-    const float badgeSize = temporary ? 0.46f : 0.58f;
-    const float angle = temporary ? glm::radians(45.0f) : 0.0f;
+    float badgeSize;
+    float angle;
+    if (card.type == CardType::Scorch || card.type == CardType::FrostWeather || card.type == CardType::ClearWeather) {
+        badgeSize = 0.46f;
+        angle = glm::radians(45.0f);
+    } else {
+        badgeSize = 0.58f;
+        angle = 0.0f;
+    }
+
     DrawShape(square, x - 0.10f, y, badgeSize, badgeSize, ink, angle);
     DrawCardSymbol(card.type, x - 0.10f, y);
 
-    const float valueX = x + 0.36f;
+    float valueX = x + 0.36f;
     DrawRect(valueX, y, 0.18f, 1.20f, ink);
     if (card.value > 0) {
-        const float step = std::min(0.18f, 1.0f / card.value);
-        const float top = y + (card.value - 1) * step / 2.0f;
-        for (int i = 0; i < card.value; ++i)
+        float step = std::min(0.18f, 1.0f / card.value);
+        float top = y + (card.value - 1) * step / 2.0f;
+
+        for (int i = 0; i < card.value; i++) {
             DrawRect(valueX, top - i * step, 0.10f, step * 0.65f, ivory);
+        }
     }
 }
 
@@ -697,26 +828,33 @@ void m1::Tema1::DrawCardSymbol(CardType type, float x, float y)
             DrawShape(triangle, x, y + 0.10f, 0.13f, 0.16f, ivory);
             DrawRect(x, y - 0.11f, 0.24f, 0.048f, ivory);
             break;
+
         case CardType::Heal:
             DrawRect(x, y, 0.11f, 0.35f, ivory);
             DrawRect(x, y, 0.35f, 0.11f, ivory);
             break;
+
         case CardType::Shield:
             DrawRect(x, y + 0.07f, 0.28f, 0.17f, ivory);
             DrawShape(triangle, x, y - 0.09f, 0.28f, 0.16f, ivory, glm::radians(180.0f));
             break;
+
         case CardType::Scorch:
             DrawShape(triangle, x, y + 0.025f, 0.17f, 0.29f, ivory);
             DrawShape(triangle, x - 0.09f, y - 0.035f, 0.12f, 0.17f, ivory, glm::radians(20.0f));
             DrawShape(triangle, x + 0.09f, y - 0.035f, 0.12f, 0.17f, ivory, glm::radians(-20.0f));
             break;
+
         case CardType::FrostWeather:
-            for (int i = 0; i < 3; ++i)
+            for (int i = 0; i < 3; i++) {
                 DrawShape(square, x, y, 0.36f, 0.042f, ivory, glm::radians(60.0f * i));
+            }
             break;
+
         case CardType::ClearWeather:
-            for (int i = 0; i < 4; ++i)
+            for (int i = 0; i < 4; i++) {
                 DrawShape(square, x, y, 0.37f, 0.034f, ivory, glm::radians(45.0f * i));
+            }
             DrawShape(square, x, y, 0.20f, 0.20f, ink, glm::radians(45.0f));
             DrawShape(square, x, y, 0.13f, 0.13f, ivory, glm::radians(45.0f));
             break;

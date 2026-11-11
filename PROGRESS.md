@@ -101,6 +101,16 @@
 - Clang a verificat declarația `Card` cu `-std=c++11 -pedantic-errors` și `glm::vec2` din proiect. GLM a folosit modul său C++03 doar în testul izolat, pentru a evita un header MSVC care cere C++14. Declarația inițială a fost respinsă, iar cea corectată a trecut. Verificarea valorilor efective cu MSVC și GLM din proiect a ieșit cu codul 0.
 - Capturile OpenGL la 960 × 540 au arătat 10–10 segmente la început și 0–7 după atacul letal. Citirea pixelilor a confirmat și 0–0 la remiză, respectiv 10–5 la 960 × 540 și 720 × 650. Pozițiile pierdute aveau culoarea panoului, iar dreptunghiul de scut și-a păstrat culoarea.
 
+## Revizuire de stil Tema1
+
+- `tema1.cpp` folosește acolade la toate ramurile și buclele, operatori postficși când valoarea expresiei este ignorată, ramuri explicite în locul ternarilor și etichete `case`, instrucțiuni și `break;` pe linii separate. Am redus calificatorii locali redundanți și am documentat preferințele în `AGENTS.md`.
+- Am rotunjit componentele RGB scrise manual în pași de 0,05. În cele patru perechi de capturi OpenGL, regiunile de culoare au coincis pixel cu pixel. Diferența maximă a fost de 6/255 pe canal. Tipurile și valorile din ambele pachete, constantele de joc și valorile geometrice coincid cu versiunea de la `ca9e6bc`.
+- Buildul complet Debug x64 în Visual Studio 2026 a trecut, inclusiv joncțiunile de resurse la reluare. MSVC a compilat Tema1 fără erori sau avertismente. Compatibilitatea C++11 a fost verificată prin revizuirea modificărilor sursă, iar buildul MSVC a folosit modul său implicit C++14. `git diff --check` a trecut, iar cele trei fișiere cu modificări locale din Lab 6 au aceleași hashuri.
+- Testul OpenGL 3.3 cu callbackuri GLFW a trecut înainte și după curățare. A verificat împărțirea, drop-urile valide și invalide, redimensionarea, pauza și rotația adversarului, toate cele șase efecte, finalul și resetarea cu **R**. Stările celor 344 de ture din 48 de partide au coincis în ambele versiuni, cu 21 de victorii ale jucătorului, 18 ale adversarului și 9 remize.
+- Soluția Visual Studio existentă a afișat doar în IntelliSense erorile `E0020` la membri declarați și `E0169` la acolada finală din `tema1.h`. Actualizarea indexului existent nu a eliminat diagnosticele. O soluție Debug x64 generată într-un director separat a afișat zero erori pentru aceleași fișiere. Rezultatul indică o problemă de stare sau de configurare IntelliSense a soluției existente.
+
+- A doua trecere de stil a separat pașii logici prin linii goale în `tema1.cpp` și `tema1.h`. Toate liniile cu conținut coincid cu versiunea revizuită anterior. Buildul complet Debug x64 și `git diff --check` au trecut. Hashurile celor trei fișiere locale din Lab 6 coincid cu cele de la început.
+
 ## Cerințe de bază (150p)
 
 Versiunea Gwent de bază este implementată integral.
