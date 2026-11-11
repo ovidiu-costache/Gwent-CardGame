@@ -324,11 +324,46 @@ void m1::Tema1::UpdateOpponentTurn(float deltaTimeSeconds)
     }
 }
 
+bool m1::Tema1::ApplyScorch(std::vector<Card>& cards, int targetValue)
+{
+    bool canceled = false;
+    for (Card& card : cards) {
+        if (card.type == CardType::Scorch && card.value > 0 && targetValue >= card.value) {
+            --card.value;
+            canceled = true;
+        }
+    }
+    return canceled;
+}
+
+int m1::Tema1::UseWeatherCards(std::vector<Card>& cards, CardType type)
+{
+    int count = 0;
+    for (Card& card : cards) {
+        if (card.type == type && card.value > 0 && !card.effectCanceled) {
+            --card.value;
+            ++count;
+        }
+    }
+    return count;
+}
+
+void m1::Tema1::RemoveExhaustedCards(std::vector<Card>& cards, float y)
+{
+    const int oldSize = int(cards.size());
+    for (int i = oldSize - 1; i >= 0; --i) {
+        if (cards[i].value == 0)
+            cards.erase(cards.begin() + i);
+    }
+    if (int(cards.size()) != oldSize)
+        ArrangeCards(cards, y);
+}
+
 int m1::Tema1::SumCardValues(const std::vector<Card>& cards, CardType type) const
 {
     int total = 0;
     for (const Card& card : cards) {
-        if (card.type == type && card.value > 0)
+        if (card.type == type && card.value > 0 && !card.effectCanceled)
             total += card.value;
     }
     return total;
@@ -336,6 +371,26 @@ int m1::Tema1::SumCardValues(const std::vector<Card>& cards, CardType type) cons
 
 void m1::Tema1::ResolveTurnEffects()
 {
+    // Ultima carte din fiecare rand este cea jucata in tura curenta
+    const int playerValue = playerField.back().value;
+    const int opponentValue = opponentField.back().value;
+    const bool opponentCardCanceled = ApplyScorch(playerField, opponentValue);
+    const bool playerCardCanceled = ApplyScorch(opponentField, playerValue);
+    playerField.back().effectCanceled = playerCardCanceled;
+    opponentField.back().effectCanceled = opponentCardCanceled;
+
+    const int playerClear = UseWeatherCards(playerField, CardType::ClearWeather);
+    const int opponentClear = UseWeatherCards(opponentField, CardType::ClearWeather);
+    if (playerClear == 0 && opponentClear == 0) {
+        // Numar ambele efecte de inghet inainte de a reduce valorile adverse
+        const int playerFrost = UseWeatherCards(playerField, CardType::FrostWeather);
+        const int opponentFrost = UseWeatherCards(opponentField, CardType::FrostWeather);
+        for (Card& card : playerField)
+            card.value = std::max(0, card.value - opponentFrost);
+        for (Card& card : opponentField)
+            card.value = std::max(0, card.value - playerFrost);
+    }
+
     // Fiecare carte activa de pe tabla contribuie o data la faza ei
     // Scutul nou se adauga la cel ramas din turele anterioare
     playerShield += SumCardValues(playerField, CardType::Shield);
@@ -346,6 +401,11 @@ void m1::Tema1::ResolveTurnEffects()
 
     playerHealth = std::min(maxHealth, playerHealth + SumCardValues(playerField, CardType::Heal));
     opponentHealth = std::min(maxHealth, opponentHealth + SumCardValues(opponentField, CardType::Heal));
+
+    playerField.back().effectCanceled = false;
+    opponentField.back().effectCanceled = false;
+    RemoveExhaustedCards(playerField, playerFieldY);
+    RemoveExhaustedCards(opponentField, opponentFieldY);
 }
 
 void m1::Tema1::OnKeyPress(int key, int)

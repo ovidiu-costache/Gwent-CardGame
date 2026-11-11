@@ -28,6 +28,7 @@ namespace m1
             int value;
             glm::vec2 position{0.0f};
             glm::vec2 targetPosition{0.0f};
+            bool effectCanceled = false;
         };
 
         void Update(float deltaTimeSeconds) override;
@@ -44,6 +45,9 @@ namespace m1
         void PlayOpponentCard();
         void UpdateOpponentTurn(float deltaTimeSeconds);
         void ResolveTurnEffects();
+        bool ApplyScorch(std::vector<Card>& cards, int targetValue);
+        int UseWeatherCards(std::vector<Card>& cards, CardType type);
+        void RemoveExhaustedCards(std::vector<Card>& cards, float y);
         int SumCardValues(const std::vector<Card>& cards, CardType type) const;
         void DrawShape(Mesh* mesh, float x, float y, float width, float height,
                        const glm::vec3& color, float angle = 0.0f);
