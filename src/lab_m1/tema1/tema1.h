@@ -14,7 +14,7 @@ namespace m1
      private:
         enum class CardType
         {
-            Damage, Heal, Shield, Scorch, FrostWeather, ClearWeather
+            Damage, Heal, Shield, Scorch, FrostWeather, ClearWeather, Spy, WarHorn
         };
 
         enum class OpponentTurn
@@ -65,7 +65,9 @@ namespace m1
         void ResolveTurnEffects(bool opponentPlayedCard);
         void CheckGameOver();
         bool ApplyScorch(std::vector<Card>& cards, int targetValue);
-        int UseWeatherCards(std::vector<Card>& cards, CardType type);
+        bool ApplySpy(std::vector<Card>& cards, std::vector<Card>& hand, std::vector<Card>& targetHand, int targetCount);
+        int UseTemporaryCards(std::vector<Card>& cards, CardType type);
+        void ApplyWarHorn(Card& card, bool& warHornPending);
         void RemoveExhaustedCards(std::vector<Card>& cards, float y);
         int SumCardValues(const std::vector<Card>& cards, CardType type) const;
 
@@ -100,6 +102,9 @@ namespace m1
         int opponentHealth;
         int playerShield;
         int opponentShield;
+
+        bool playerWarHornPending = false;
+        bool opponentWarHornPending = false;
 
         int cardsDealt;
         float dealTime;

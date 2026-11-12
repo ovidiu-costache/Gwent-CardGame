@@ -111,6 +111,18 @@
 
 - A doua trecere de stil a separat pașii logici prin linii goale în `tema1.cpp` și `tema1.h`. Toate liniile cu conținut coincid cu versiunea revizuită anterior. Buildul complet Debug x64 și `git diff --check` au trecut. Hashurile celor trei fișiere locale din Lab 6 coincid cu cele de la început.
 
+## Etapa 10 — Spy și War Horn (10p)
+
+- Ambele pachete păstrează zece cărți și toate cele șase tipuri de bază. Fiecare include acum câte un Spy și un War Horn cu V = 1. Spy este negru, cu un ochi din triunghiuri și un dreptunghi. War Horn este portocaliu, cu o goarnă din aceleași forme. Se folosesc rombul temporarelor și marcajele existente pentru V.
+- `ResolveTurnEffects()` aplică Scorch → Spy → Clear Weather → Frost Weather → War Horn → Shield → Damage → Heal. `ApplySpy()` mută o carte aleatoare în mâna celui care fură și consumă 1 V la fiecare transfer reușit. La mână adversă goală, Spy își păstrează V. Când ambele părți fură, aleg doar dintre cărțile aflate în mâna țintă la începutul fazei. `ArrangeCards()` recalculează țintele, `UpdateCardPositions()` animă transferul, iar `DrawCardRow()` alege fața sau spatele în funcție de mâna de destinație.
+- `UseTemporaryCards()` reutilizează consumul de V al cărților de vreme și îl aplică și goarnelor active după Frost. Fiecare goarnă activă pierde 1 V, iar activările multiple programează o singură dublare per parte. `ApplyWarHorn()` consumă dublarea la plasarea validă a următoarei cărți, inclusiv a altei goarne. Scorch compară valoarea deja dublată și poate bloca efectul cărții curente. Frost reduce valoarea dublată în faza sa și poate epuiza o goarnă înainte să se activeze. Un War Horn anulat de Scorch își păstrează V în faza proprie. Când mâna rămâne goală după Spy, goarna își consumă V la activare, iar dublarea expiră. Finalul și **R** golesc ambele marcaje de dublare. `RemoveExhaustedCards()` elimină temporarele la V = 0.
+- Simbolurile reutilizează meshurile din Lab 2 și matricile de translație, rotație și scalare construite și compuse explicit ca în Lab 3. Scena, intrările, proiecția și rotația adversă pe OY urmează infrastructura și tehnicile din Lab 1, 3, 4 și 5. Într-un scenariu cu pachetele reale, rezerva a ajuns la 64 de scuturi în opt ture. `DrawSide()` îngustează coloanele când rezerva trece de 60, iar panoul afișează în continuare un dreptunghi per punct.
+- Buildul Debug x64 a trecut, inclusiv joncțiunile de resurse la reluare. `dumpbin` a confirmat arhitectura x64. În OpenGL 3.3, testele cu callbackuri GLFW și cadre controlate au verificat 10 cărți per mână, transferurile Spy în ambele sensuri, mâna adversă goală, efectele simultane, ordinea și centrarea, precum și cele șase efecte existente. Au trecut și drop-ul invalid, mutarea și rotația adversă, finalul la zero sau la epuizarea mâinilor și restartul cu **R**.
+- Testele War Horn au confirmat Shield 3 → 6, Damage 2 → 4 → 3 cu Frost și anularea efectului Damage 4 de către Scorch 3. Au trecut goarnele ambelor părți, goarnele consecutive, activarea fără carte următoare, consumul unic al dublării și eliminarea la V = 0. Citirea pixelilor a confirmat cele șase marcaje ale cărții dublate, fețele cărților furate de jucător, spatele celor furate de adversar, simbolurile noi și toate cele 64 de segmente de scut în panou. Simbolurile și scutul au fost verificate la 960 × 540 și 720 × 650.
+- Testul de stres a trecut 64 de partide și 409 ture, cu 64 de ture jucate de o singură parte. Au rezultat 31 de victorii ale jucătorului, 29 ale adversarului și 4 remize. Suma cărților din mâini a scăzut doar la plasări, iar fiecare rând a rămas centrat. În executabilul obișnuit am verificat vizual împărțirea și simbolurile în fereastra inițială și maximizată. Tragerile și tasta **R** injectate prin Windows nu au produs acțiuni observabile. Verificarea de gameplay a folosit callbackurile GLFW, iar testarea cu mouse și tastatură fizice rămâne pentru revizuirea studentului.
+- Cu pachetele de bază reintroduse temporar în test, toate cele 344 de ture din 48 de partide au coincis înainte și după etapă. Comparația a inclus tipurile, valorile, ordinea și țintele cărților, viața, scutul, numărul de cadre pe tură și rezultatul partidei.
+- A doua trecere de stil a comparat fiecare modificare cu sursa locală de la începutul etapei. Am păstrat comentariul „Valorile pe coloane” și am actualizat comentariul despre limita de scut, depășită cu War Horn. Hashurile pentru cele trei fișiere modificate din Lab 6 și pentru `main.cpp` au rămas identice.
+
 ## Cerințe de bază (150p)
 
 Versiunea Gwent de bază este implementată integral.
@@ -128,7 +140,8 @@ Ordinea oficială este **Scorch → Spion → Clear Weather → Frost Weather �
 ## Avansate (75p) și bonusuri
 
 - [ ] **Lane-uri (25p)** — Melee, ranged și siege în fiecare jumătate, cu evidențiere la drag, validarea plasării și vreme specifică. Frost pentru melee, Ceață pentru ranged, Rain pentru siege.
-- [ ] **Cărți suplimentare (20p)** — Momeală și Medic, plus cele două temporare rămase, Spion și War Horn.
+- [x] **Etapa 10 · Temporarele suplimentare (10p)** — Spion și War Horn.
+- [ ] **Medic și Momeală (10p)** — Celelalte două cărți suplimentare.
 - [ ] **Lideri (15p) și selecție (5p)** — Meniu cu forme distincte, evidențiere prin contur mărit și al doilea clic pentru pornire. Liderul advers este aleator. Abilitatea se activează prin clic o dată pe meci, apoi liderul devine gri.
 - [ ] **Runde (10p)** — Două victorii din cel mult trei runde, cu două cristale per jucător. Viața se resetează, tabla se golește, mâinile se păstrează. Zece cărți la început și câte una nouă în rundele 2 și 3.
 

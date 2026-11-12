@@ -33,7 +33,7 @@ namespace
     const glm::vec3 playerAccent(0.35f, 0.75f, 0.65f);
     const glm::vec3 opponentAccent(0.80f, 0.45f, 0.35f);
 
-    // Scriu valorile pe coloane
+    // Valorile pe coloane
     glm::mat3 Translate(float x, float y)
     {
         return glm::mat3(1, 0, 0,
@@ -244,6 +244,9 @@ void m1::Tema1::StartDealing()
     playerShield = 0;
     opponentShield = 0;
 
+    playerWarHornPending = false;
+    opponentWarHornPending = false;
+
     cardsDealt = 0;
     dealTime = 0.0f;
     dealingComplete = false;
@@ -267,15 +270,15 @@ void m1::Tema1::UpdateDealing(float deltaTimeSeconds)
         { CardType::Shield, 4 }, { CardType::Scorch, 2 },
         { CardType::FrostWeather, 3 }, { CardType::ClearWeather, 1 },
         { CardType::Damage, 3 }, { CardType::Shield, 2 },
-        { CardType::Heal, 4 }, { CardType::Scorch, 1 }
+        { CardType::Spy, 1 }, { CardType::WarHorn, 1 }
     };
 
     static const Card opponentDeck[initialHandSize] = {
         { CardType::Shield, 3 }, { CardType::Damage, 4 },
         { CardType::Heal, 2 }, { CardType::FrostWeather, 1 },
         { CardType::Damage, 5 }, { CardType::ClearWeather, 2 },
-        { CardType::Shield, 2 }, { CardType::Scorch, 3 },
-        { CardType::FrostWeather, 2 }, { CardType::Heal, 4 }
+        { CardType::Spy, 1 }, { CardType::Scorch, 3 },
+        { CardType::FrostWeather, 2 }, { CardType::WarHorn, 1 }
     };
 
     DealCard(playerHand, playerDeck[cardsDealt], playerSideY, playerHandY);
@@ -343,6 +346,7 @@ void m1::Tema1::PlayOpponentCard()
     int index = std::rand() % int(opponentHand.size());
 
     opponentField.push_back(opponentHand[index]);
+    ApplyWarHorn(opponentField.back(), opponentWarHornPending);
     opponentHand.erase(opponentHand.begin() + index);
 
     ArrangeCards(opponentHand, opponentHandY);
@@ -409,7 +413,30 @@ bool m1::Tema1::ApplyScorch(std::vector<Card>& cards, int targetValue)
     return canceled;
 }
 
-int m1::Tema1::UseWeatherCards(std::vector<Card>& cards, CardType type)
+bool m1::Tema1::ApplySpy(std::vector<Card>& cards, std::vector<Card>& hand, std::vector<Card>& targetHand, int targetCount)
+{
+    bool stolen = false;
+
+    for (Card& card : cards) {
+        if (targetCount == 0) {
+            break;
+        }
+
+        if (card.type == CardType::Spy && card.value > 0 && !card.effectCanceled) {
+            int index = std::rand() % targetCount;
+            hand.push_back(targetHand[index]);
+            targetHand.erase(targetHand.begin() + index);
+            targetCount--;
+
+            card.value--;
+            stolen = true;
+        }
+    }
+
+    return stolen;
+}
+
+int m1::Tema1::UseTemporaryCards(std::vector<Card>& cards, CardType type)
 {
     int count = 0;
 
@@ -421,6 +448,14 @@ int m1::Tema1::UseWeatherCards(std::vector<Card>& cards, CardType type)
     }
 
     return count;
+}
+
+void m1::Tema1::ApplyWarHorn(Card& card, bool& warHornPending)
+{
+    if (warHornPending) {
+        card.value *= 2;
+        warHornPending = false;
+    }
 }
 
 void m1::Tema1::RemoveExhaustedCards(std::vector<Card>& cards, float y)
@@ -474,13 +509,23 @@ void m1::Tema1::ResolveTurnEffects(bool opponentPlayedCard)
         opponentField.back().effectCanceled = opponentCardCanceled;
     }
 
-    int playerClear = UseWeatherCards(playerField, CardType::ClearWeather);
-    int opponentClear = UseWeatherCards(opponentField, CardType::ClearWeather);
+    // Spionii aleg doar dintre cartile aflate in mana adversa la inceputul fazei
+    int playerHandSize = int(playerHand.size());
+    bool playerSpy = ApplySpy(playerField, playerHand, opponentHand, int(opponentHand.size()));
+    bool opponentSpy = ApplySpy(opponentField, opponentHand, playerHand, playerHandSize);
+
+    if (playerSpy || opponentSpy) {
+        ArrangeCards(playerHand, playerHandY);
+        ArrangeCards(opponentHand, opponentHandY);
+    }
+
+    int playerClear = UseTemporaryCards(playerField, CardType::ClearWeather);
+    int opponentClear = UseTemporaryCards(opponentField, CardType::ClearWeather);
 
     if (playerClear == 0 && opponentClear == 0) {
         // Numar ambele efecte de inghet inainte de a reduce valorile adverse
-        int playerFrost = UseWeatherCards(playerField, CardType::FrostWeather);
-        int opponentFrost = UseWeatherCards(opponentField, CardType::FrostWeather);
+        int playerFrost = UseTemporaryCards(playerField, CardType::FrostWeather);
+        int opponentFrost = UseTemporaryCards(opponentField, CardType::FrostWeather);
 
         for (Card& card : playerField) {
             card.value = std::max(0, card.value - opponentFrost);
@@ -489,6 +534,10 @@ void m1::Tema1::ResolveTurnEffects(bool opponentPlayedCard)
             card.value = std::max(0, card.value - playerFrost);
         }
     }
+
+    // Goarnele active pregatesc o singura dublare pentru tura urmatoare
+    playerWarHornPending = UseTemporaryCards(playerField, CardType::WarHorn) > 0 && !playerHand.empty();
+    opponentWarHornPending = UseTemporaryCards(opponentField, CardType::WarHorn) > 0 && !opponentHand.empty();
 
     // Fiecare carte activa de pe tabla contribuie o data la faza ei
     // Scutul nou se adauga la cel ramas din turele anterioare
@@ -524,6 +573,9 @@ void m1::Tema1::CheckGameOver()
     if (playerHealth > 0 && opponentHealth > 0 && (!playerHand.empty() || !opponentHand.empty())) {
         return;
     }
+
+    playerWarHornPending = false;
+    opponentWarHornPending = false;
 
     const char* title;
     if (playerHealth > opponentHealth) {
@@ -590,6 +642,7 @@ void m1::Tema1::OnMouseBtnRelease(int mouseX, int mouseY, int button, int)
     glm::vec2 mouse;
     if (MouseToLogic(mouseX, mouseY, mouse) && PointInRect(mouse, glm::vec2(centerX, playerFieldY), rowWidth, fieldHeight)) {
         playerField.push_back(playerHand[selectedCardIndex]);
+        ApplyWarHorn(playerField.back(), playerWarHornPending);
         playerHand.erase(playerHand.begin() + selectedCardIndex);
 
         ArrangeCards(playerHand, playerHandY);
@@ -691,12 +744,16 @@ void m1::Tema1::DrawSide(float handY, float fieldY, float sideY, int health, int
     }
 
     DrawCardSymbol(CardType::Shield, shieldX, sideY + 1.22f);
-    // In pachetele actuale se pot acumula cel mult 58 de puncte de scut
+
+    // Ingustez coloanele daca rezerva de scut nu mai incape in panou
     const int shieldRows = 20;
+    int shieldColumns = std::max(3, (shield + shieldRows - 1) / shieldRows);
+    float shieldStep = 0.48f / shieldColumns;
+
     for (int i = 0; i < shield; i++) {
-        float x = shieldX - 0.16f + (i / shieldRows) * 0.16f;
+        float x = shieldX - 0.16f + (i / shieldRows) * shieldStep;
         float y = sideY - 1.20f + (i % shieldRows) * 0.11f;
-        DrawRect(x, y, 0.12f, 0.075f, shieldColor);
+        DrawRect(x, y, shieldStep * 0.75f, 0.075f, shieldColor);
     }
 
     DrawPanel(deckX, sideY, 1.34f, 2.04f, accent * 0.42f, ink);
@@ -791,13 +848,22 @@ void m1::Tema1::DrawCardFace(const Card& card, float x, float y)
         case CardType::ClearWeather:
             body = glm::vec3(0.95f, 0.75f, 0.25f);
             break;
+
+        case CardType::Spy:
+            body = glm::vec3(0.15f, 0.15f, 0.15f);
+            break;
+
+        case CardType::WarHorn:
+            body = glm::vec3(0.95f, 0.50f, 0.15f);
+            break;
     }
 
     DrawPanel(x, y, cardWidth, cardHeight, gold, body);
 
     float badgeSize;
     float angle;
-    if (card.type == CardType::Scorch || card.type == CardType::FrostWeather || card.type == CardType::ClearWeather) {
+    if (card.type == CardType::Scorch || card.type == CardType::FrostWeather || card.type == CardType::ClearWeather
+        || card.type == CardType::Spy || card.type == CardType::WarHorn) {
         badgeSize = 0.46f;
         angle = glm::radians(45.0f);
     } else {
@@ -857,6 +923,18 @@ void m1::Tema1::DrawCardSymbol(CardType type, float x, float y)
             }
             DrawShape(square, x, y, 0.20f, 0.20f, ink, glm::radians(45.0f));
             DrawShape(square, x, y, 0.13f, 0.13f, ivory, glm::radians(45.0f));
+            break;
+
+        case CardType::Spy:
+            DrawShape(triangle, x, y + 0.045f, 0.34f, 0.10f, ivory);
+            DrawShape(triangle, x, y - 0.045f, 0.34f, 0.10f, ivory, glm::radians(180.0f));
+            DrawRect(x, y, 0.075f, 0.12f, ink);
+            break;
+
+        case CardType::WarHorn:
+            DrawShape(triangle, x + 0.06f, y, 0.25f, 0.22f, ivory, glm::radians(90.0f));
+            DrawRect(x - 0.09f, y, 0.15f, 0.065f, ivory);
+            DrawRect(x + 0.17f, y, 0.045f, 0.27f, ivory);
             break;
     }
 }
