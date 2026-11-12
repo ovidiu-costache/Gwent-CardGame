@@ -14,7 +14,7 @@ namespace m1
      private:
         enum class CardType
         {
-            Damage, Heal, Shield, Scorch, FrostWeather, ClearWeather, Spy, WarHorn
+            Damage, Heal, Shield, Scorch, FrostWeather, ClearWeather, Spy, WarHorn, Medic, Decoy
         };
 
         enum class OpponentTurn
@@ -32,16 +32,18 @@ namespace m1
             Card() = default;
 
             Card(CardType type, int value)
-                : type(type), value(value)
+                : type(type), value(value), initialValue(value)
             {
             }
 
             CardType type;
             int value;
+            int initialValue;
 
             glm::vec2 position{0.0f};
             glm::vec2 targetPosition{0.0f};
             bool effectCanceled = false;
+            bool recoveredByMedic = false;
         };
 
         void Update(float deltaTimeSeconds) override;
@@ -59,16 +61,19 @@ namespace m1
         void UpdateCardPositions(std::vector<Card>& cards, float blend, int skippedIndex = -1);
         bool CardsAtTargets(const std::vector<Card>& cards) const;
 
+        bool CanPlayCard(const std::vector<Card>& hand, const std::vector<Card>& field) const;
+        void PlaceCard(std::vector<Card>& hand, std::vector<Card>& field, int handIndex, int fieldIndex, bool& warHornPending);
         void PlayOpponentCard();
         void UpdateOpponentTurn(float deltaTimeSeconds);
 
-        void ResolveTurnEffects(bool opponentPlayedCard);
+        void ResolveTurnEffects();
         void CheckGameOver();
         bool ApplyScorch(std::vector<Card>& cards, int targetValue);
         bool ApplySpy(std::vector<Card>& cards, std::vector<Card>& hand, std::vector<Card>& targetHand, int targetCount);
+        void ApplyMedic(const Card* card, std::vector<Card>& usedCards, std::vector<Card>& hand, float deckY, float handY);
         int UseTemporaryCards(std::vector<Card>& cards, CardType type);
         void ApplyWarHorn(Card& card, bool& warHornPending);
-        void RemoveExhaustedCards(std::vector<Card>& cards, float y);
+        void RemoveExhaustedCards(std::vector<Card>& cards, std::vector<Card>& usedCards, float y);
         int SumCardValues(const std::vector<Card>& cards, CardType type) const;
 
         void DrawShape(Mesh* mesh, float x, float y, float width, float height,
@@ -97,6 +102,8 @@ namespace m1
         std::vector<Card> opponentHand;
         std::vector<Card> playerField;
         std::vector<Card> opponentField;
+        std::vector<Card> playerUsedCards;
+        std::vector<Card> opponentUsedCards;
 
         int playerHealth;
         int opponentHealth;
@@ -111,7 +118,8 @@ namespace m1
         bool dealingComplete;
 
         GameResult gameResult = GameResult::InProgress;
-        bool playerPlayedCard = false;
+        int playerPlayedIndex = -1;
+        int opponentPlayedIndex = -1;
 
         OpponentTurn opponentTurn = OpponentTurn::Idle;
         float opponentWaitTime = 0.0f;

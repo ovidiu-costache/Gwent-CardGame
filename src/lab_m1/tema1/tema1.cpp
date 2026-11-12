@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <utility>
 
 namespace
 {
@@ -200,7 +201,7 @@ void m1::Tema1::Update(float deltaTimeSeconds)
 
     int opponentCardIndex = -1;
     if (opponentTurn == OpponentTurn::Moving || opponentTurn == OpponentTurn::Flipping) {
-        opponentCardIndex = int(opponentField.size()) - 1;
+        opponentCardIndex = opponentPlayedIndex;
     }
 
     DrawCardRow(opponentField, true, opponentCardIndex);
@@ -226,7 +227,8 @@ void m1::Tema1::Update(float deltaTimeSeconds)
 void m1::Tema1::StartDealing()
 {
     gameResult = GameResult::InProgress;
-    playerPlayedCard = false;
+    playerPlayedIndex = -1;
+    opponentPlayedIndex = -1;
     selectedCardIndex = -1;
     dragOffset = glm::vec2(0.0f);
 
@@ -238,6 +240,8 @@ void m1::Tema1::StartDealing()
     opponentHand.clear();
     playerField.clear();
     opponentField.clear();
+    playerUsedCards.clear();
+    opponentUsedCards.clear();
 
     playerHealth = maxHealth;
     opponentHealth = maxHealth;
@@ -269,16 +273,16 @@ void m1::Tema1::UpdateDealing(float deltaTimeSeconds)
         { CardType::Damage, 5 }, { CardType::Heal, 3 },
         { CardType::Shield, 4 }, { CardType::Scorch, 2 },
         { CardType::FrostWeather, 3 }, { CardType::ClearWeather, 1 },
-        { CardType::Damage, 3 }, { CardType::Shield, 2 },
+        { CardType::Decoy, 2 }, { CardType::Medic, 1 },
         { CardType::Spy, 1 }, { CardType::WarHorn, 1 }
     };
 
     static const Card opponentDeck[initialHandSize] = {
         { CardType::Shield, 3 }, { CardType::Damage, 4 },
         { CardType::Heal, 2 }, { CardType::FrostWeather, 1 },
-        { CardType::Damage, 5 }, { CardType::ClearWeather, 2 },
+        { CardType::Medic, 1 }, { CardType::ClearWeather, 2 },
         { CardType::Spy, 1 }, { CardType::Scorch, 3 },
-        { CardType::FrostWeather, 2 }, { CardType::WarHorn, 1 }
+        { CardType::Decoy, 2 }, { CardType::WarHorn, 1 }
     };
 
     DealCard(playerHand, playerDeck[cardsDealt], playerSideY, playerHandY);
@@ -337,18 +341,46 @@ bool m1::Tema1::CardsAtTargets(const std::vector<Card>& cards) const
     return true;
 }
 
-void m1::Tema1::PlayOpponentCard()
+bool m1::Tema1::CanPlayCard(const std::vector<Card>& hand, const std::vector<Card>& field) const
 {
-    if (opponentHand.empty()) {
-        return;
+    for (const Card& card : hand) {
+        if (card.type != CardType::Decoy || !field.empty()) {
+            return true;
+        }
     }
 
-    int index = std::rand() % int(opponentHand.size());
+    return false;
+}
 
-    opponentField.push_back(opponentHand[index]);
-    ApplyWarHorn(opponentField.back(), opponentWarHornPending);
-    opponentHand.erase(opponentHand.begin() + index);
+void m1::Tema1::PlaceCard(std::vector<Card>& hand, std::vector<Card>& field, int handIndex, int fieldIndex, bool& warHornPending)
+{
+    // Momeala ocupa locul tintei, iar tinta revine in mana
+    if (hand[handIndex].type == CardType::Decoy) {
+        std::swap(hand[handIndex], field[fieldIndex]);
+    } else {
+        field.push_back(hand[handIndex]);
+        hand.erase(hand.begin() + handIndex);
+    }
 
+    ApplyWarHorn(field[fieldIndex], warHornPending);
+}
+
+void m1::Tema1::PlayOpponentCard()
+{
+    std::vector<int> playableIndices;
+    for (int i = 0; i < int(opponentHand.size()); i++) {
+        if (opponentHand[i].type != CardType::Decoy || !opponentField.empty()) {
+            playableIndices.push_back(i);
+        }
+    }
+
+    int index = playableIndices[std::rand() % int(playableIndices.size())];
+    opponentPlayedIndex = int(opponentField.size());
+    if (opponentHand[index].type == CardType::Decoy) {
+        opponentPlayedIndex = std::rand() % int(opponentField.size());
+    }
+
+    PlaceCard(opponentHand, opponentField, index, opponentPlayedIndex, opponentWarHornPending);
     ArrangeCards(opponentHand, opponentHandY);
     ArrangeCards(opponentField, opponentFieldY);
 
@@ -361,8 +393,8 @@ void m1::Tema1::UpdateOpponentTurn(float deltaTimeSeconds)
         return;
     }
 
-    if (opponentTurn == OpponentTurn::Idle && playerHand.empty()) {
-        if (opponentHand.empty()) {
+    if (opponentTurn == OpponentTurn::Idle && selectedCardIndex < 0 && !CanPlayCard(playerHand, playerField)) {
+        if (!CanPlayCard(opponentHand, opponentField)) {
             CheckGameOver();
             return;
         }
@@ -376,8 +408,8 @@ void m1::Tema1::UpdateOpponentTurn(float deltaTimeSeconds)
             return;
         }
 
-        if (opponentHand.empty()) {
-            ResolveTurnEffects(false);
+        if (!CanPlayCard(opponentHand, opponentField)) {
+            ResolveTurnEffects();
             return;
         }
 
@@ -386,7 +418,7 @@ void m1::Tema1::UpdateOpponentTurn(float deltaTimeSeconds)
             PlayOpponentCard();
         }
     } else if (opponentTurn == OpponentTurn::Moving) {
-        const Card& card = opponentField.back();
+        const Card& card = opponentField[opponentPlayedIndex];
         if (card.position == card.targetPosition) {
             flipTime = 0.0f;
             opponentTurn = OpponentTurn::Flipping;
@@ -394,7 +426,7 @@ void m1::Tema1::UpdateOpponentTurn(float deltaTimeSeconds)
     } else if (opponentTurn == OpponentTurn::Flipping) {
         flipTime += deltaTimeSeconds;
         if (flipTime >= flipDuration) {
-            ResolveTurnEffects(true);
+            ResolveTurnEffects();
         }
     }
 }
@@ -436,6 +468,32 @@ bool m1::Tema1::ApplySpy(std::vector<Card>& cards, std::vector<Card>& hand, std:
     return stolen;
 }
 
+void m1::Tema1::ApplyMedic(const Card* card, std::vector<Card>& usedCards, std::vector<Card>& hand, float deckY, float handY)
+{
+    if (!card || card->type != CardType::Medic || card->value == 0 || card->effectCanceled) {
+        return;
+    }
+
+    std::vector<int> eligibleIndices;
+    for (int i = 0; i < int(usedCards.size()); i++) {
+        if (!usedCards[i].recoveredByMedic) {
+            eligibleIndices.push_back(i);
+        }
+    }
+
+    if (eligibleIndices.empty()) {
+        return;
+    }
+
+    int index = eligibleIndices[std::rand() % int(eligibleIndices.size())];
+    Card recovered = usedCards[index];
+    usedCards.erase(usedCards.begin() + index);
+
+    recovered.value = recovered.initialValue;
+    recovered.recoveredByMedic = true;
+    DealCard(hand, recovered, deckY, handY);
+}
+
 int m1::Tema1::UseTemporaryCards(std::vector<Card>& cards, CardType type)
 {
     int count = 0;
@@ -458,12 +516,13 @@ void m1::Tema1::ApplyWarHorn(Card& card, bool& warHornPending)
     }
 }
 
-void m1::Tema1::RemoveExhaustedCards(std::vector<Card>& cards, float y)
+void m1::Tema1::RemoveExhaustedCards(std::vector<Card>& cards, std::vector<Card>& usedCards, float y)
 {
     const int oldSize = int(cards.size());
 
     for (int i = oldSize - 1; i >= 0; i--) {
         if (cards[i].value == 0) {
+            usedCards.push_back(cards[i]);
             cards.erase(cards.begin() + i);
         }
     }
@@ -486,27 +545,39 @@ int m1::Tema1::SumCardValues(const std::vector<Card>& cards, CardType type) cons
     return total;
 }
 
-void m1::Tema1::ResolveTurnEffects(bool opponentPlayedCard)
+void m1::Tema1::ResolveTurnEffects()
 {
-    // Ultima carte este o tinta pentru Scorch doar daca a fost jucata acum
+    // Cartea jucata acum poate fi si in mijlocul randului
+    Card* playerCard = nullptr;
+    Card* opponentCard = nullptr;
     int playerValue = 0;
     int opponentValue = 0;
 
-    if (playerPlayedCard) {
-        playerValue = playerField.back().value;
+    if (playerPlayedIndex >= 0) {
+        playerCard = &playerField[playerPlayedIndex];
+        playerValue = playerCard->value;
     }
-    if (opponentPlayedCard) {
-        opponentValue = opponentField.back().value;
+    if (opponentPlayedIndex >= 0) {
+        opponentCard = &opponentField[opponentPlayedIndex];
+        opponentValue = opponentCard->value;
     }
 
     bool opponentCardCanceled = ApplyScorch(playerField, opponentValue);
     bool playerCardCanceled = ApplyScorch(opponentField, playerValue);
 
-    if (playerPlayedCard) {
-        playerField.back().effectCanceled = playerCardCanceled;
+    if (playerCard) {
+        playerCard->effectCanceled = playerCardCanceled;
     }
-    if (opponentPlayedCard) {
-        opponentField.back().effectCanceled = opponentCardCanceled;
+    if (opponentCard) {
+        opponentCard->effectCanceled = opponentCardCanceled;
+    }
+
+    // Schimbul s-a facut la plasare si costa un punct dupa comparatia cu Scorch
+    if (playerCard && playerCard->type == CardType::Decoy) {
+        playerCard->value--;
+    }
+    if (opponentCard && opponentCard->type == CardType::Decoy) {
+        opponentCard->value--;
     }
 
     // Spionii aleg doar dintre cartile aflate in mana adversa la inceputul fazei
@@ -535,9 +606,13 @@ void m1::Tema1::ResolveTurnEffects(bool opponentPlayedCard)
         }
     }
 
+    // Medic cauta in cartile eliminate inainte de tura curenta
+    ApplyMedic(playerCard, playerUsedCards, playerHand, playerSideY, playerHandY);
+    ApplyMedic(opponentCard, opponentUsedCards, opponentHand, opponentSideY, opponentHandY);
+
     // Goarnele active pregatesc o singura dublare pentru tura urmatoare
-    playerWarHornPending = UseTemporaryCards(playerField, CardType::WarHorn) > 0 && !playerHand.empty();
-    opponentWarHornPending = UseTemporaryCards(opponentField, CardType::WarHorn) > 0 && !opponentHand.empty();
+    playerWarHornPending = (UseTemporaryCards(playerField, CardType::WarHorn) > 0 || playerWarHornPending) && !playerHand.empty();
+    opponentWarHornPending = (UseTemporaryCards(opponentField, CardType::WarHorn) > 0 || opponentWarHornPending) && !opponentHand.empty();
 
     // Fiecare carte activa de pe tabla contribuie o data la faza ei
     // Scutul nou se adauga la cel ramas din turele anterioare
@@ -552,17 +627,18 @@ void m1::Tema1::ResolveTurnEffects(bool opponentPlayedCard)
         opponentHealth = std::min(maxHealth, opponentHealth + SumCardValues(opponentField, CardType::Heal));
     }
 
-    if (playerPlayedCard) {
-        playerField.back().effectCanceled = false;
+    if (playerCard) {
+        playerCard->effectCanceled = false;
     }
-    if (opponentPlayedCard) {
-        opponentField.back().effectCanceled = false;
+    if (opponentCard) {
+        opponentCard->effectCanceled = false;
     }
 
-    RemoveExhaustedCards(playerField, playerFieldY);
-    RemoveExhaustedCards(opponentField, opponentFieldY);
+    playerPlayedIndex = -1;
+    opponentPlayedIndex = -1;
+    RemoveExhaustedCards(playerField, playerUsedCards, playerFieldY);
+    RemoveExhaustedCards(opponentField, opponentUsedCards, opponentFieldY);
 
-    playerPlayedCard = false;
     opponentTurn = OpponentTurn::Idle;
 
     CheckGameOver();
@@ -570,7 +646,7 @@ void m1::Tema1::ResolveTurnEffects(bool opponentPlayedCard)
 
 void m1::Tema1::CheckGameOver()
 {
-    if (playerHealth > 0 && opponentHealth > 0 && (!playerHand.empty() || !opponentHand.empty())) {
+    if (playerHealth > 0 && opponentHealth > 0 && (CanPlayCard(playerHand, playerField) || CanPlayCard(opponentHand, opponentField))) {
         return;
     }
 
@@ -639,21 +715,36 @@ void m1::Tema1::OnMouseBtnRelease(int mouseX, int mouseY, int button, int)
         return;
     }
 
+    int handIndex = selectedCardIndex;
+    selectedCardIndex = -1;
+
     glm::vec2 mouse;
-    if (MouseToLogic(mouseX, mouseY, mouse) && PointInRect(mouse, glm::vec2(centerX, playerFieldY), rowWidth, fieldHeight)) {
-        playerField.push_back(playerHand[selectedCardIndex]);
-        ApplyWarHorn(playerField.back(), playerWarHornPending);
-        playerHand.erase(playerHand.begin() + selectedCardIndex);
-
-        ArrangeCards(playerHand, playerHandY);
-        ArrangeCards(playerField, playerFieldY);
-
-        playerPlayedCard = true;
-        opponentWaitTime = 0.0f;
-        opponentTurn = OpponentTurn::Waiting;
+    if (!MouseToLogic(mouseX, mouseY, mouse) || !PointInRect(mouse, glm::vec2(centerX, playerFieldY), rowWidth, fieldHeight)) {
+        return;
     }
 
-    selectedCardIndex = -1;
+    int fieldIndex = int(playerField.size());
+    if (playerHand[handIndex].type == CardType::Decoy) {
+        // In caz de suprapunere aleg cartea desenata deasupra
+        fieldIndex = -1;
+        for (int i = int(playerField.size()) - 1; i >= 0; i--) {
+            if (PointInRect(mouse, playerField[i].position, cardWidth, cardHeight)) {
+                fieldIndex = i;
+                break;
+            }
+        }
+        if (fieldIndex < 0) {
+            return;
+        }
+    }
+
+    PlaceCard(playerHand, playerField, handIndex, fieldIndex, playerWarHornPending);
+    ArrangeCards(playerHand, playerHandY);
+    ArrangeCards(playerField, playerFieldY);
+
+    playerPlayedIndex = fieldIndex;
+    opponentWaitTime = 0.0f;
+    opponentTurn = OpponentTurn::Waiting;
 }
 
 void m1::Tema1::DrawShape(Mesh* mesh, float x, float y, float width, float height,
@@ -778,7 +869,7 @@ void m1::Tema1::DrawCardRow(const std::vector<Card>& cards, bool faceUp, int ski
 
 void m1::Tema1::DrawOpponentCard()
 {
-    const Card& card = opponentField.back();
+    const Card& card = opponentField[opponentPlayedIndex];
     if (opponentTurn == OpponentTurn::Moving) {
         DrawCardBack(card.position.x, card.position.y);
         return;
@@ -856,6 +947,14 @@ void m1::Tema1::DrawCardFace(const Card& card, float x, float y)
         case CardType::WarHorn:
             body = glm::vec3(0.95f, 0.50f, 0.15f);
             break;
+
+        case CardType::Medic:
+            body = glm::vec3(0.35f, 0.75f, 0.75f);
+            break;
+
+        case CardType::Decoy:
+            body = glm::vec3(0.90f, 0.55f, 0.70f);
+            break;
     }
 
     DrawPanel(x, y, cardWidth, cardHeight, gold, body);
@@ -863,7 +962,8 @@ void m1::Tema1::DrawCardFace(const Card& card, float x, float y)
     float badgeSize;
     float angle;
     if (card.type == CardType::Scorch || card.type == CardType::FrostWeather || card.type == CardType::ClearWeather
-        || card.type == CardType::Spy || card.type == CardType::WarHorn) {
+        || card.type == CardType::Spy || card.type == CardType::WarHorn || card.type == CardType::Medic
+        || card.type == CardType::Decoy) {
         badgeSize = 0.46f;
         angle = glm::radians(45.0f);
     } else {
@@ -935,6 +1035,18 @@ void m1::Tema1::DrawCardSymbol(CardType type, float x, float y)
             DrawShape(triangle, x + 0.06f, y, 0.25f, 0.22f, ivory, glm::radians(90.0f));
             DrawRect(x - 0.09f, y, 0.15f, 0.065f, ivory);
             DrawRect(x + 0.17f, y, 0.045f, 0.27f, ivory);
+            break;
+
+        case CardType::Medic:
+            DrawShape(square, x, y, 0.26f, 0.26f, ivory, glm::radians(45.0f));
+            DrawRect(x, y, 0.055f, 0.21f, ink);
+            DrawRect(x, y, 0.21f, 0.055f, ink);
+            break;
+
+        case CardType::Decoy:
+            DrawRect(x - 0.07f, y - 0.06f, 0.17f, 0.24f, ivory);
+            DrawRect(x + 0.07f, y + 0.06f, 0.20f, 0.27f, ink);
+            DrawRect(x + 0.07f, y + 0.06f, 0.14f, 0.21f, ivory);
             break;
     }
 }
