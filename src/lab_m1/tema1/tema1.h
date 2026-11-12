@@ -57,7 +57,7 @@ namespace m1
         void UpdateDealing(float deltaTimeSeconds);
         void DealCard(std::vector<Card>& hand, Card card, float deckY, float handY);
 
-        void ArrangeCards(std::vector<Card>& cards, float y);
+        void ArrangeCards(std::vector<Card>& cards, float y, bool onBoard = false);
         void UpdateCardPositions(std::vector<Card>& cards, float blend, int skippedIndex = -1);
         bool CardsAtTargets(const std::vector<Card>& cards) const;
 
@@ -84,9 +84,10 @@ namespace m1
 
         void DrawBoard();
         void DrawGameResult();
-        void DrawSide(float handY, float fieldY, float sideY, int health, int shield, const glm::vec3& accent);
+        void DrawSide(float handY, float fieldY, float laneDirection, float sideY, int health, int shield, const glm::vec3& accent);
 
-        void DrawCardRow(const std::vector<Card>& cards, bool faceUp, int skippedIndex = -1);
+        void DrawCardRow(const std::vector<Card>& cards, bool faceUp, float scale, int skippedIndex = -1);
+        void DrawCard(const Card& card, bool faceUp, float scale);
         void DrawOpponentCard();
         void DrawDeck(float x, float y);
         void DrawCardBack(float x, float y);
@@ -125,7 +126,7 @@ namespace m1
         float opponentWaitTime = 0.0f;
         float flipTime = 0.0f;
 
-        glm::mat4 cardFlipTransform{1.0f};
+        glm::mat4 cardTransform{1.0f};
 
         int selectedCardIndex = -1;
         glm::vec2 dragOffset{0.0f};

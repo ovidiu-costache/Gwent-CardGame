@@ -12,11 +12,15 @@ namespace
     constexpr float centerX = logicWidth / 2.0f;
     constexpr float cardWidth = 1.04f;
     constexpr float cardHeight = 1.48f;
+    constexpr float handCardScale = 0.80f;
+    constexpr float boardCardScale = 0.50f;
     constexpr float rowWidth = 11.72f;
-    constexpr float fieldHeight = 2.10f;
-    constexpr float playerHandY = 1.24f;
+    constexpr float fieldCardAreaWidth = 10.56f;
+    constexpr float laneHeight = 0.82f;
+    constexpr float laneStep = 0.89f;
+    constexpr float playerHandY = 0.95f;
     constexpr float opponentHandY = logicHeight - playerHandY;
-    constexpr float playerFieldY = 3.19f;
+    constexpr float playerFieldY = 3.84f;
     constexpr float opponentFieldY = logicHeight - playerFieldY;
     constexpr float playerSideY = 2.37f;
     constexpr float opponentSideY = logicHeight - playerSideY;
@@ -204,17 +208,16 @@ void m1::Tema1::Update(float deltaTimeSeconds)
         opponentCardIndex = opponentPlayedIndex;
     }
 
-    DrawCardRow(opponentField, true, opponentCardIndex);
-    DrawCardRow(playerField, true);
-    DrawCardRow(opponentHand, false);
+    DrawCardRow(opponentField, true, boardCardScale, opponentCardIndex);
+    DrawCardRow(playerField, true, boardCardScale);
+    DrawCardRow(opponentHand, false, handCardScale);
     if (opponentCardIndex >= 0) {
         DrawOpponentCard();
     }
 
-    DrawCardRow(playerHand, true, selectedCardIndex);
+    DrawCardRow(playerHand, true, handCardScale, selectedCardIndex);
     if (selectedCardIndex >= 0) {
-        const Card& card = playerHand[selectedCardIndex];
-        DrawCardFace(card, card.position.x, card.position.y);
+        DrawCard(playerHand[selectedCardIndex], true, handCardScale);
     }
 
     if (gameResult != GameResult::InProgress) {
@@ -299,15 +302,22 @@ void m1::Tema1::DealCard(std::vector<Card>& hand, Card card, float deckY, float 
     ArrangeCards(hand, handY);
 }
 
-void m1::Tema1::ArrangeCards(std::vector<Card>& cards, float y)
+void m1::Tema1::ArrangeCards(std::vector<Card>& cards, float y, bool onBoard)
 {
     if (cards.empty()) {
         return;
     }
 
+    float scale = handCardScale;
+    float availableWidth = rowWidth - 0.24f;
+    if (onBoard) {
+        scale = boardCardScale;
+        availableWidth = fieldCardAreaWidth;
+    }
+
     float gaps = float(cards.size() - 1);
-    float availableSpan = rowWidth - cardWidth - 0.24f;
-    float spacing = std::min(cardWidth + 0.12f, availableSpan / std::max(1.0f, gaps));
+    float availableSpan = availableWidth - cardWidth * scale;
+    float spacing = std::min((cardWidth + 0.12f) * scale, availableSpan / std::max(1.0f, gaps));
     float firstX = centerX - gaps * spacing / 2.0f;
 
     for (size_t i = 0; i < cards.size(); i++) {
@@ -382,7 +392,7 @@ void m1::Tema1::PlayOpponentCard()
 
     PlaceCard(opponentHand, opponentField, index, opponentPlayedIndex, opponentWarHornPending);
     ArrangeCards(opponentHand, opponentHandY);
-    ArrangeCards(opponentField, opponentFieldY);
+    ArrangeCards(opponentField, opponentFieldY, true);
 
     opponentTurn = OpponentTurn::Moving;
 }
@@ -528,7 +538,7 @@ void m1::Tema1::RemoveExhaustedCards(std::vector<Card>& cards, std::vector<Card>
     }
 
     if (int(cards.size()) != oldSize) {
-        ArrangeCards(cards, y);
+        ArrangeCards(cards, y, true);
     }
 }
 
@@ -689,7 +699,7 @@ void m1::Tema1::OnMouseBtnPress(int mouseX, int mouseY, int button, int)
 
     for (int i = int(playerHand.size()) - 1; i >= 0; i--) {
         const Card& card = playerHand[i];
-        if (PointInRect(mouse, card.position, cardWidth, cardHeight)) {
+        if (PointInRect(mouse, card.position, cardWidth * handCardScale, cardHeight * handCardScale)) {
             selectedCardIndex = i;
             dragOffset = card.position - mouse;
             return;
@@ -719,7 +729,7 @@ void m1::Tema1::OnMouseBtnRelease(int mouseX, int mouseY, int button, int)
     selectedCardIndex = -1;
 
     glm::vec2 mouse;
-    if (!MouseToLogic(mouseX, mouseY, mouse) || !PointInRect(mouse, glm::vec2(centerX, playerFieldY), rowWidth, fieldHeight)) {
+    if (!MouseToLogic(mouseX, mouseY, mouse) || !PointInRect(mouse, glm::vec2(centerX, playerFieldY), rowWidth, laneHeight)) {
         return;
     }
 
@@ -728,7 +738,7 @@ void m1::Tema1::OnMouseBtnRelease(int mouseX, int mouseY, int button, int)
         // In caz de suprapunere aleg cartea desenata deasupra
         fieldIndex = -1;
         for (int i = int(playerField.size()) - 1; i >= 0; i--) {
-            if (PointInRect(mouse, playerField[i].position, cardWidth, cardHeight)) {
+            if (PointInRect(mouse, playerField[i].position, cardWidth * boardCardScale, cardHeight * boardCardScale)) {
                 fieldIndex = i;
                 break;
             }
@@ -740,7 +750,7 @@ void m1::Tema1::OnMouseBtnRelease(int mouseX, int mouseY, int button, int)
 
     PlaceCard(playerHand, playerField, handIndex, fieldIndex, playerWarHornPending);
     ArrangeCards(playerHand, playerHandY);
-    ArrangeCards(playerField, playerFieldY);
+    ArrangeCards(playerField, playerFieldY, true);
 
     playerPlayedIndex = fieldIndex;
     opponentWaitTime = 0.0f;
@@ -750,7 +760,7 @@ void m1::Tema1::OnMouseBtnRelease(int mouseX, int mouseY, int button, int)
 void m1::Tema1::DrawShape(Mesh* mesh, float x, float y, float width, float height,
                          const glm::vec3& color, float angle)
 {
-    glm::mat4 model = cardFlipTransform
+    glm::mat4 model = cardTransform
                           * ToMat4(Translate(x, y) * Rotate(angle) * Scale(width, height));
 
     glUniformMatrix4fv(colorShader->loc_model_matrix, 1, GL_FALSE, glm::value_ptr(model));
@@ -775,8 +785,8 @@ void m1::Tema1::DrawBoard()
     float middleY = logicHeight / 2.0f;
     DrawPanel(centerX, middleY, 15.5f, 8.5f, gold * 0.55f, ink);
 
-    DrawSide(opponentHandY, opponentFieldY, opponentSideY, opponentHealth, opponentShield, opponentAccent);
-    DrawSide(playerHandY, playerFieldY, playerSideY, playerHealth, playerShield, playerAccent);
+    DrawSide(opponentHandY, opponentFieldY, 1.0f, opponentSideY, opponentHealth, opponentShield, opponentAccent);
+    DrawSide(playerHandY, playerFieldY, -1.0f, playerSideY, playerHealth, playerShield, playerAccent);
 
     DrawRect(centerX, middleY, 14.8f, 0.035f, gold * 0.7f);
     DrawShape(square, centerX, middleY, 0.17f, 0.17f, gold, glm::radians(45.0f));
@@ -812,14 +822,20 @@ void m1::Tema1::DrawGameResult()
     DrawShape(triangle, centerX, y + direction * 0.065f, 0.32f, 0.19f, accent, angle);
 }
 
-void m1::Tema1::DrawSide(float handY, float fieldY, float sideY, int health, int shield,
+void m1::Tema1::DrawSide(float handY, float fieldY, float laneDirection, float sideY, int health, int shield,
                         const glm::vec3& accent)
 {
     DrawRect(centerX, sideY, 15.1f, 4.0f, accent * 0.16f);
-    DrawPanel(centerX, handY, rowWidth, 1.70f, accent * 0.44f, ink);
-    DrawPanel(centerX, fieldY, rowWidth, fieldHeight, accent * 0.58f, accent * 0.24f);
-    DrawRect(centerX, fieldY, 11.1f, 0.022f, accent * 0.34f);
-    DrawShape(square, centerX, fieldY, 0.35f, 0.35f, accent * 0.34f, glm::radians(45.0f));
+    DrawPanel(centerX, handY, rowWidth, 1.30f, accent * 0.44f, ink);
+
+    for (int i = 0; i < 3; i++) {
+        float y = fieldY + i * laneStep * laneDirection;
+        DrawPanel(centerX, y, rowWidth, laneHeight, accent * 0.58f, accent * (0.24f - i * 0.04f));
+
+        for (int j = 0; j <= i; j++) {
+            DrawRect(2.43f, y + (j - i * 0.5f) * 0.12f, 0.24f, 0.055f, accent);
+        }
+    }
 
     float statusX = logicWidth - deckX;
     float healthX = statusX - 0.29f;
@@ -847,54 +863,66 @@ void m1::Tema1::DrawSide(float handY, float fieldY, float sideY, int health, int
         DrawRect(x, y, shieldStep * 0.75f, 0.075f, shieldColor);
     }
 
-    DrawPanel(deckX, sideY, 1.34f, 2.04f, accent * 0.42f, ink);
+    DrawPanel(deckX, sideY, 1.34f, 1.64f, accent * 0.42f, ink);
     DrawDeck(deckX, sideY);
 }
 
-void m1::Tema1::DrawCardRow(const std::vector<Card>& cards, bool faceUp, int skippedIndex)
+void m1::Tema1::DrawCardRow(const std::vector<Card>& cards, bool faceUp, float scale, int skippedIndex)
 {
     for (int i = 0; i < int(cards.size()); i++) {
         if (i == skippedIndex) {
             continue;
         }
 
-        const Card& card = cards[i];
-        if (faceUp) {
-            DrawCardFace(card, card.position.x, card.position.y);
-        } else {
-            DrawCardBack(card.position.x, card.position.y);
-        }
+        DrawCard(cards[i], faceUp, scale);
     }
+}
+
+void m1::Tema1::DrawCard(const Card& card, bool faceUp, float scale)
+{
+    // Scalez toate formele in jurul centrului cartii
+    cardTransform = ToMat4(Translate(card.position.x, card.position.y) * Scale(scale, scale));
+
+    if (faceUp) {
+        DrawCardFace(card, 0.0f, 0.0f);
+    } else {
+        DrawCardBack(0.0f, 0.0f);
+    }
+
+    cardTransform = glm::mat4(1.0f);
 }
 
 void m1::Tema1::DrawOpponentCard()
 {
     const Card& card = opponentField[opponentPlayedIndex];
     if (opponentTurn == OpponentTurn::Moving) {
-        DrawCardBack(card.position.x, card.position.y);
+        DrawCard(card, false, boardCardScale);
         return;
     }
 
     float progress = flipTime / flipDuration;
     float angle = glm::radians(180.0f) * progress;
-    cardFlipTransform = ToMat4(Translate(card.position.x, card.position.y)) * RotateOY(angle);
+    cardTransform = ToMat4(Translate(card.position.x, card.position.y)) * RotateOY(angle)
+                  * ToMat4(Scale(boardCardScale, boardCardScale));
 
     if (progress < 0.5f) {
         DrawCardBack(0.0f, 0.0f);
     } else {
         // Fata este orientata invers pe cealalta parte a cartii
-        cardFlipTransform *= ToMat4(Scale(-1.0f, 1.0f));
+        cardTransform *= ToMat4(Scale(-1.0f, 1.0f));
         DrawCardFace(card, 0.0f, 0.0f);
     }
 
-    cardFlipTransform = glm::mat4(1.0f);
+    cardTransform = glm::mat4(1.0f);
 }
 
 void m1::Tema1::DrawDeck(float x, float y)
 {
-    DrawCardBack(x + 0.07f, y - 0.15f);
-    DrawCardBack(x + 0.035f, y - 0.075f);
-    DrawCardBack(x, y);
+    cardTransform = ToMat4(Translate(x, y) * Scale(handCardScale, handCardScale));
+    DrawCardBack(0.07f, -0.15f);
+    DrawCardBack(0.035f, -0.075f);
+    DrawCardBack(0.0f, 0.0f);
+    cardTransform = glm::mat4(1.0f);
 }
 
 void m1::Tema1::DrawCardBack(float x, float y)
@@ -975,13 +1003,34 @@ void m1::Tema1::DrawCardFace(const Card& card, float x, float y)
     DrawCardSymbol(card.type, x - 0.10f, y);
 
     float valueX = x + 0.36f;
+    if (card.value > 10) {
+        int columns = (card.value - 1) / 10 + 1;
+        float span = std::min((columns - 1) * 0.10f, 0.20f);
+        float columnStep = span / (columns - 1);
+        float firstX = valueX - span / 2.0f;
+        DrawRect(valueX, y, std::max(0.18f, span + 0.06f), 1.20f, ink);
+
+        // Limitez fiecare coloana la zece marcaje ca sa pastrez distanta pe verticala
+        for (int column = 0; column < columns; column++) {
+            int count = std::min(10, card.value - column * 10);
+            float markerX = firstX + column * columnStep;
+            float top = y + (count - 1) * 0.05f;
+
+            for (int i = 0; i < count; i++) {
+                DrawRect(markerX, top - i * 0.10f, columnStep * 0.50f, 0.05f, ivory);
+            }
+        }
+
+        return;
+    }
+
     DrawRect(valueX, y, 0.18f, 1.20f, ink);
     if (card.value > 0) {
         float step = std::min(0.18f, 1.0f / card.value);
         float top = y + (card.value - 1) * step / 2.0f;
 
         for (int i = 0; i < card.value; i++) {
-            DrawRect(valueX, top - i * step, 0.10f, step * 0.65f, ivory);
+            DrawRect(valueX, top - i * step, 0.10f, step * 0.50f, ivory);
         }
     }
 }
