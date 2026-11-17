@@ -37,6 +37,8 @@ namespace
     }
 
     constexpr int initialHandSize = 10;
+    constexpr int maxRounds = 3;
+    constexpr int initialCrystals = 2;
     constexpr float dealInterval = 0.30f;
     constexpr float opponentDelay = 1.0f;
     constexpr float flipDuration = 0.60f;
@@ -217,8 +219,9 @@ void m1::Tema1::Update(float deltaTimeSeconds)
     UpdateOpponentTurn(deltaTimeSeconds);
     UpdateCardPositions(playerField, blend);
 
-    if (!dealingComplete && cardsDealt == initialHandSize) {
-        dealingComplete = CardsAtTargets(playerHand) && CardsAtTargets(opponentHand);
+    if (roundResult != GameResult::InProgress && CardsAtTargets(playerField) && CardsAtTargets(opponentField)) {
+        DiscardField(playerField, playerUsedCards);
+        DiscardField(opponentField, opponentUsedCards);
     }
 
     // Desenez cartile noi la pachet in primul cadru
@@ -242,8 +245,10 @@ void m1::Tema1::Update(float deltaTimeSeconds)
         DrawCard(playerHand[selectedCardIndex], true, handCardScale);
     }
 
-    if (gameResult != GameResult::InProgress) {
-        DrawGameResult();
+    if (matchResult != GameResult::InProgress) {
+        DrawGameResult(matchResult);
+    } else if (roundResult != GameResult::InProgress) {
+        DrawGameResult(roundResult);
     }
 
     glEnable(GL_DEPTH_TEST);
@@ -254,11 +259,31 @@ void m1::Tema1::ResetMatch()
     playerLeader = Leader::None;
     opponentLeader = Leader::None;
     playerLeaderUsed = false;
+
+    playerHand.clear();
+    opponentHand.clear();
+    playerField.clear();
+    opponentField.clear();
+    playerUsedCards.clear();
+    opponentUsedCards.clear();
+
+    roundNumber = 1;
+    playerCrystals = initialCrystals;
+    opponentCrystals = initialCrystals;
+    cardsDealt = 0;
+    matchResult = GameResult::InProgress;
+    ResetRound();
+
+    glfwSetWindowTitle(glfwGetCurrentContext(), "Tema 1 - Gwent | Alege un lider | Doua clicuri pe aceeasi forma pentru start");
+}
+
+void m1::Tema1::ResetRound()
+{
     pendingLeaderEffect = Leader::None;
     revealedOpponentCards.clear();
     revealTime = 0.0f;
 
-    gameResult = GameResult::InProgress;
+    roundResult = GameResult::InProgress;
     playerPlayedIndex = -1;
     opponentPlayedIndex = -1;
     selectedCardIndex = -1;
@@ -268,13 +293,6 @@ void m1::Tema1::ResetMatch()
     opponentWaitTime = 0.0f;
     flipTime = 0.0f;
 
-    playerHand.clear();
-    opponentHand.clear();
-    playerField.clear();
-    opponentField.clear();
-    playerUsedCards.clear();
-    opponentUsedCards.clear();
-
     playerHealth = maxHealth;
     opponentHealth = maxHealth;
     playerShield = 0;
@@ -283,11 +301,37 @@ void m1::Tema1::ResetMatch()
     playerWarHornPending = false;
     opponentWarHornPending = false;
 
-    cardsDealt = 0;
     dealTime = 0.0f;
     dealingComplete = false;
+}
 
-    glfwSetWindowTitle(glfwGetCurrentContext(), "Tema 1 - Gwent | Alege un lider | Doua clicuri pe aceeasi forma pentru start");
+void m1::Tema1::UpdateMatchTitle()
+{
+    std::string title = "Tema 1 - Gwent | Runda " + std::to_string(roundNumber) + "/" + std::to_string(maxRounds);
+    if (roundResult != GameResult::InProgress) {
+        GameResult result = roundResult;
+        if (matchResult != GameResult::InProgress) {
+            title += " | Meci: ";
+            result = matchResult;
+        } else {
+            title += ": ";
+        }
+
+        if (result == GameResult::PlayerWon) {
+            title += "Ai castigat";
+        } else if (result == GameResult::OpponentWon) {
+            title += "Adversarul a castigat";
+        } else {
+            title += "Remiza";
+        }
+
+        if (matchResult == GameResult::InProgress) {
+            title += " | SPACE: runda urmatoare";
+        }
+    }
+
+    title += " | R: restart";
+    glfwSetWindowTitle(glfwGetCurrentContext(), title.c_str());
 }
 
 void m1::Tema1::SelectLeader(const glm::vec2& mouse)
@@ -300,7 +344,7 @@ void m1::Tema1::SelectLeader(const glm::vec2& mouse)
         Leader leader = Leader(i);
         if (playerLeader == leader) {
             opponentLeader = Leader(std::rand() % int(Leader::None));
-            glfwSetWindowTitle(glfwGetCurrentContext(), "Tema 1 - Gwent");
+            UpdateMatchTitle();
         } else {
             playerLeader = leader;
             static const char* const names[] = { "Triunghi", "Patrat", "Romb", "Cruce", "Hexagon" };
@@ -391,7 +435,13 @@ bool m1::Tema1::DestroyStrongestEnemyMelee()
 
 void m1::Tema1::UpdateDealing(float deltaTimeSeconds)
 {
-    if (cardsDealt >= initialHandSize) {
+    if (dealingComplete) {
+        return;
+    }
+
+    // Numarul cartilor impartite este cumulat pe tot meciul
+    if (cardsDealt == initialHandSize + roundNumber - 1) {
+        dealingComplete = CardsAtTargets(playerHand) && CardsAtTargets(opponentHand);
         return;
     }
 
@@ -400,20 +450,22 @@ void m1::Tema1::UpdateDealing(float deltaTimeSeconds)
         return;
     }
 
-    static const Card playerDeck[initialHandSize] = {
+    static const Card playerDeck[initialHandSize + maxRounds - 1] = {
         { CardType::Damage, 5 }, { CardType::Heal, 3 },
         { CardType::Shield, 4 }, { CardType::FrostWeather, 3 },
         { CardType::FogWeather, 2 }, { CardType::RainWeather, 2 },
         { CardType::ClearWeather, 1 }, { CardType::Decoy, 2 },
-        { CardType::Spy, 1 }, { CardType::WarHorn, 1 }
+        { CardType::Spy, 1 }, { CardType::WarHorn, 1 },
+        { CardType::Scorch, 3 }, { CardType::Medic, 1 }
     };
 
-    static const Card opponentDeck[initialHandSize] = {
+    static const Card opponentDeck[initialHandSize + maxRounds - 1] = {
         { CardType::Shield, 3 }, { CardType::Damage, 4 },
         { CardType::Heal, 2 }, { CardType::FrostWeather, 1 },
         { CardType::Medic, 1 }, { CardType::ClearWeather, 2 },
         { CardType::Spy, 1 }, { CardType::Scorch, 3 },
-        { CardType::FogWeather, 2 }, { CardType::RainWeather, 2 }
+        { CardType::FogWeather, 2 }, { CardType::RainWeather, 2 },
+        { CardType::Decoy, 2 }, { CardType::WarHorn, 1 }
     };
 
     DealCard(playerHand, playerDeck[cardsDealt], playerSideY, playerHandY);
@@ -605,13 +657,13 @@ void m1::Tema1::PlayOpponentCard()
 
 void m1::Tema1::UpdateOpponentTurn(float deltaTimeSeconds)
 {
-    if (!dealingComplete || gameResult != GameResult::InProgress) {
+    if (!dealingComplete || roundResult != GameResult::InProgress) {
         return;
     }
 
     if (opponentTurn == OpponentTurn::Idle && selectedCardIndex < 0 && !CanPlayCard(playerHand, playerField)) {
         if (!CanPlayCard(opponentHand, opponentField)) {
-            CheckGameOver();
+            CheckRoundOver();
             return;
         }
 
@@ -894,37 +946,57 @@ void m1::Tema1::ResolveTurnEffects()
     pendingLeaderEffect = Leader::None;
     opponentTurn = OpponentTurn::Idle;
 
-    CheckGameOver();
+    CheckRoundOver();
 }
 
-void m1::Tema1::CheckGameOver()
+void m1::Tema1::CheckRoundOver()
 {
     if (playerHealth > 0 && opponentHealth > 0 && (CanPlayCard(playerHand, playerField) || CanPlayCard(opponentHand, opponentField))) {
         return;
     }
 
-    playerWarHornPending = false;
-    opponentWarHornPending = false;
-
-    const char* title;
     if (playerHealth > opponentHealth) {
-        gameResult = GameResult::PlayerWon;
-        title = "Tema 1 - Gwent | Ai castigat! | R: restart";
+        roundResult = GameResult::PlayerWon;
+        opponentCrystals--;
     } else if (opponentHealth > playerHealth) {
-        gameResult = GameResult::OpponentWon;
-        title = "Tema 1 - Gwent | Adversarul a castigat | R: restart";
+        roundResult = GameResult::OpponentWon;
+        playerCrystals--;
     } else {
-        gameResult = GameResult::Draw;
-        title = "Tema 1 - Gwent | Remiza | R: restart";
+        roundResult = GameResult::Draw;
     }
 
-    glfwSetWindowTitle(glfwGetCurrentContext(), title);
+    if (playerCrystals == 0 || opponentCrystals == 0 || roundNumber == maxRounds) {
+        if (playerCrystals > opponentCrystals) {
+            matchResult = GameResult::PlayerWon;
+        } else if (opponentCrystals > playerCrystals) {
+            matchResult = GameResult::OpponentWon;
+        } else {
+            matchResult = GameResult::Draw;
+        }
+    }
+
+    UpdateMatchTitle();
+}
+
+void m1::Tema1::DiscardField(std::vector<Card>& field, std::vector<Card>& usedCards)
+{
+    // Medic poate recupera si cartile stranse la sfarsitul unei runde
+    for (Card& card : field) {
+        card.lane = Lane::None;
+        usedCards.push_back(card);
+    }
+    field.clear();
 }
 
 void m1::Tema1::OnKeyPress(int key, int)
 {
     if (key == GLFW_KEY_R) {
         ResetMatch();
+    } else if (key == GLFW_KEY_SPACE && roundResult != GameResult::InProgress && matchResult == GameResult::InProgress
+               && playerField.empty() && opponentField.empty() && CardsAtTargets(playerHand) && CardsAtTargets(opponentHand)) {
+        roundNumber++;
+        ResetRound();
+        UpdateMatchTitle();
     }
 }
 
@@ -944,7 +1016,7 @@ void m1::Tema1::OnMouseBtnPress(int mouseX, int mouseY, int button, int)
         return;
     }
 
-    if (!dealingComplete || gameResult != GameResult::InProgress || selectedCardIndex >= 0 || opponentTurn != OpponentTurn::Idle) {
+    if (!dealingComplete || roundResult != GameResult::InProgress || selectedCardIndex >= 0 || opponentTurn != OpponentTurn::Idle) {
         return;
     }
 
@@ -1113,11 +1185,11 @@ void m1::Tema1::DrawBoard()
     DrawShape(square, centerX, middleY, 0.17f, 0.17f, gold, glm::radians(45.0f));
 }
 
-void m1::Tema1::DrawGameResult()
+void m1::Tema1::DrawGameResult(GameResult result)
 {
     float y = logicHeight / 2.0f;
 
-    if (gameResult == GameResult::Draw) {
+    if (result == GameResult::Draw) {
         DrawPanel(centerX, y, 2.20f, 0.48f, gold, ink);
         DrawRect(centerX, y + 0.055f, 0.30f, 0.045f, ivory);
         DrawRect(centerX, y - 0.055f, 0.30f, 0.045f, ivory);
@@ -1128,7 +1200,7 @@ void m1::Tema1::DrawGameResult()
     glm::vec3 accent;
     float direction;
     float angle;
-    if (gameResult == GameResult::PlayerWon) {
+    if (result == GameResult::PlayerWon) {
         accent = playerAccent;
         direction = -1.0f;
         angle = glm::radians(180.0f);
@@ -1195,8 +1267,10 @@ void m1::Tema1::DrawSide(float handY, bool playerSide, float sideY, int health, 
     DrawDeck(deckX, sideY);
 
     Leader leader = opponentLeader;
+    int crystals = opponentCrystals;
     if (playerSide) {
         leader = playerLeader;
+        crystals = playerCrystals;
     }
     DrawPanel(deckX, handY, leaderPanelWidth, leaderPanelHeight, accent * 0.42f, ink);
     if (leader != Leader::None) {
@@ -1205,6 +1279,15 @@ void m1::Tema1::DrawSide(float handY, bool playerSide, float sideY, int health, 
             color = glm::vec3(0.50f, 0.50f, 0.50f);
         }
         DrawLeader(leader, deckX, handY, 0.74f, color);
+    }
+
+    const glm::vec3 crystalBorder(0.25f, 0.70f, 0.90f);
+    const glm::vec3 crystalFill(0.65f, 0.95f, 1.00f);
+    for (int i = 0; i < crystals; i++) {
+        float x = deckX - 0.50f;
+        float y = handY + 0.20f - i * 0.40f;
+        DrawShape(square, x, y, 0.16f, 0.16f, crystalBorder, glm::radians(45.0f));
+        DrawShape(square, x, y, 0.09f, 0.09f, crystalFill, glm::radians(45.0f));
     }
 }
 

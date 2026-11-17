@@ -64,6 +64,8 @@ namespace m1
         void OnMouseBtnRelease(int mouseX, int mouseY, int button, int mods) override;
 
         void ResetMatch();
+        void ResetRound();
+        void UpdateMatchTitle();
         void SelectLeader(const glm::vec2& mouse);
         void ActivatePlayerLeader();
         bool RevealOpponentCards();
@@ -85,7 +87,8 @@ namespace m1
         void UpdateOpponentTurn(float deltaTimeSeconds);
 
         void ResolveTurnEffects();
-        void CheckGameOver();
+        void CheckRoundOver();
+        void DiscardField(std::vector<Card>& field, std::vector<Card>& usedCards);
         static int GetEffectValue(const Card& card, Lane boostedLane);
         bool ApplyScorch(std::vector<Card>& cards, int targetValue, Lane boostedLane);
         bool ApplySpy(std::vector<Card>& cards, std::vector<Card>& hand, std::vector<Card>& targetHand, int targetCount);
@@ -106,7 +109,7 @@ namespace m1
         void DrawLeaderMenu();
         void DrawLeader(Leader leader, float x, float y, float size, const glm::vec3& color);
         void DrawBoard();
-        void DrawGameResult();
+        void DrawGameResult(GameResult result);
         void DrawSide(float handY, bool playerSide, float sideY, int health, int shield, const glm::vec3& accent);
 
         void DrawCardRow(const std::vector<Card>& cards, bool faceUp, float scale, int skippedIndex = -1);
@@ -149,7 +152,11 @@ namespace m1
         float dealTime;
         bool dealingComplete;
 
-        GameResult gameResult = GameResult::InProgress;
+        int roundNumber;
+        int playerCrystals;
+        int opponentCrystals;
+        GameResult roundResult = GameResult::InProgress;
+        GameResult matchResult = GameResult::InProgress;
         int playerPlayedIndex = -1;
         int opponentPlayedIndex = -1;
 
