@@ -17,6 +17,11 @@ namespace m1
             Damage, Heal, Shield, Scorch, FrostWeather, ClearWeather, Spy, WarHorn, Medic, Decoy
         };
 
+        enum class Lane
+        {
+            Melee, Ranged, Siege, Any, None
+        };
+
         enum class OpponentTurn
         {
             Idle, Waiting, Moving, Flipping
@@ -29,16 +34,16 @@ namespace m1
 
         struct Card
         {
-            Card() = default;
-
             Card(CardType type, int value)
-                : type(type), value(value), initialValue(value)
+                : type(type), value(value), initialValue(value), allowedLane(GetAllowedLane(type))
             {
             }
 
             CardType type;
             int value;
             int initialValue;
+            Lane allowedLane;
+            Lane lane = Lane::None;
 
             glm::vec2 position{0.0f};
             glm::vec2 targetPosition{0.0f};
@@ -57,12 +62,16 @@ namespace m1
         void UpdateDealing(float deltaTimeSeconds);
         void DealCard(std::vector<Card>& hand, Card card, float deckY, float handY);
 
-        void ArrangeCards(std::vector<Card>& cards, float y, bool onBoard = false);
+        static float GetLaneY(Lane lane, bool playerSide);
+        static Lane GetAllowedLane(CardType type);
+        bool CanPlaceInLane(const Card& card, Lane lane, const std::vector<Card>& field) const;
+        void ArrangeCards(std::vector<Card>& cards, float y);
+        void ArrangeField(std::vector<Card>& field, bool playerSide);
         void UpdateCardPositions(std::vector<Card>& cards, float blend, int skippedIndex = -1);
         bool CardsAtTargets(const std::vector<Card>& cards) const;
 
         bool CanPlayCard(const std::vector<Card>& hand, const std::vector<Card>& field) const;
-        void PlaceCard(std::vector<Card>& hand, std::vector<Card>& field, int handIndex, int fieldIndex, bool& warHornPending);
+        void PlaceCard(std::vector<Card>& hand, std::vector<Card>& field, int handIndex, int fieldIndex, Lane lane, bool& warHornPending);
         void PlayOpponentCard();
         void UpdateOpponentTurn(float deltaTimeSeconds);
 
@@ -73,7 +82,7 @@ namespace m1
         void ApplyMedic(const Card* card, std::vector<Card>& usedCards, std::vector<Card>& hand, float deckY, float handY);
         int UseTemporaryCards(std::vector<Card>& cards, CardType type);
         void ApplyWarHorn(Card& card, bool& warHornPending);
-        void RemoveExhaustedCards(std::vector<Card>& cards, std::vector<Card>& usedCards, float y);
+        void RemoveExhaustedCards(std::vector<Card>& cards, std::vector<Card>& usedCards, bool playerSide);
         int SumCardValues(const std::vector<Card>& cards, CardType type) const;
 
         void DrawShape(Mesh* mesh, float x, float y, float width, float height,
@@ -84,7 +93,7 @@ namespace m1
 
         void DrawBoard();
         void DrawGameResult();
-        void DrawSide(float handY, float fieldY, float laneDirection, float sideY, int health, int shield, const glm::vec3& accent);
+        void DrawSide(float handY, bool playerSide, float sideY, int health, int shield, const glm::vec3& accent);
 
         void DrawCardRow(const std::vector<Card>& cards, bool faceUp, float scale, int skippedIndex = -1);
         void DrawCard(const Card& card, bool faceUp, float scale);

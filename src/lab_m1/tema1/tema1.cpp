@@ -18,6 +18,7 @@ namespace
     constexpr float fieldCardAreaWidth = 10.56f;
     constexpr float laneHeight = 0.82f;
     constexpr float laneStep = 0.89f;
+    constexpr int laneCount = 3;
     constexpr float playerHandY = 0.95f;
     constexpr float opponentHandY = logicHeight - playerHandY;
     constexpr float playerFieldY = 3.84f;
@@ -302,26 +303,93 @@ void m1::Tema1::DealCard(std::vector<Card>& hand, Card card, float deckY, float 
     ArrangeCards(hand, handY);
 }
 
-void m1::Tema1::ArrangeCards(std::vector<Card>& cards, float y, bool onBoard)
+float m1::Tema1::GetLaneY(Lane lane, bool playerSide)
+{
+    float offset = int(lane) * laneStep;
+    if (playerSide) {
+        return playerFieldY - offset;
+    }
+
+    return opponentFieldY + offset;
+}
+
+m1::Tema1::Lane m1::Tema1::GetAllowedLane(CardType type)
+{
+    if (type == CardType::Damage || type == CardType::FrostWeather) {
+        return Lane::Melee;
+    }
+    if (type == CardType::Heal) {
+        return Lane::Ranged;
+    }
+    if (type == CardType::Shield) {
+        return Lane::Siege;
+    }
+    if (type == CardType::Decoy) {
+        return Lane::None;
+    }
+
+    return Lane::Any;
+}
+
+bool m1::Tema1::CanPlaceInLane(const Card& card, Lane lane, const std::vector<Card>& field) const
+{
+    if (card.allowedLane != Lane::None) {
+        return card.allowedLane == Lane::Any || card.allowedLane == lane;
+    }
+
+    for (const Card& target : field) {
+        if (target.lane == lane) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void m1::Tema1::ArrangeCards(std::vector<Card>& cards, float y)
 {
     if (cards.empty()) {
         return;
     }
 
-    float scale = handCardScale;
     float availableWidth = rowWidth - 0.24f;
-    if (onBoard) {
-        scale = boardCardScale;
-        availableWidth = fieldCardAreaWidth;
-    }
-
     float gaps = float(cards.size() - 1);
-    float availableSpan = availableWidth - cardWidth * scale;
-    float spacing = std::min((cardWidth + 0.12f) * scale, availableSpan / std::max(1.0f, gaps));
+    float availableSpan = availableWidth - cardWidth * handCardScale;
+    float spacing = std::min((cardWidth + 0.12f) * handCardScale, availableSpan / std::max(1.0f, gaps));
     float firstX = centerX - gaps * spacing / 2.0f;
 
     for (size_t i = 0; i < cards.size(); i++) {
         cards[i].targetPosition = glm::vec2(firstX + float(i) * spacing, y);
+    }
+}
+
+void m1::Tema1::ArrangeField(std::vector<Card>& field, bool playerSide)
+{
+    int counts[laneCount] = {};
+    for (const Card& card : field) {
+        counts[int(card.lane)]++;
+    }
+
+    for (int i = 0; i < laneCount; i++) {
+        if (counts[i] == 0) {
+            continue;
+        }
+
+        Lane lane = Lane(i);
+        float y = GetLaneY(lane, playerSide);
+        float gaps = float(counts[i] - 1);
+        float availableSpan = fieldCardAreaWidth - cardWidth * boardCardScale;
+        float spacing = std::min((cardWidth + 0.12f) * boardCardScale, availableSpan / std::max(1.0f, gaps));
+        float firstX = centerX - gaps * spacing / 2.0f;
+        int cardIndex = 0;
+
+        // Asez cartile pe rand fara sa schimb indicii din vector
+        for (Card& card : field) {
+            if (card.lane == lane) {
+                card.targetPosition = glm::vec2(firstX + cardIndex * spacing, y);
+                cardIndex++;
+            }
+        }
     }
 }
 
@@ -362,16 +430,19 @@ bool m1::Tema1::CanPlayCard(const std::vector<Card>& hand, const std::vector<Car
     return false;
 }
 
-void m1::Tema1::PlaceCard(std::vector<Card>& hand, std::vector<Card>& field, int handIndex, int fieldIndex, bool& warHornPending)
+void m1::Tema1::PlaceCard(std::vector<Card>& hand, std::vector<Card>& field, int handIndex, int fieldIndex, Lane lane, bool& warHornPending)
 {
     // Momeala ocupa locul tintei, iar tinta revine in mana
     if (hand[handIndex].type == CardType::Decoy) {
+        lane = field[fieldIndex].lane;
         std::swap(hand[handIndex], field[fieldIndex]);
+        hand[handIndex].lane = Lane::None;
     } else {
         field.push_back(hand[handIndex]);
         hand.erase(hand.begin() + handIndex);
     }
 
+    field[fieldIndex].lane = lane;
     ApplyWarHorn(field[fieldIndex], warHornPending);
 }
 
@@ -383,16 +454,23 @@ void m1::Tema1::PlayOpponentCard()
             playableIndices.push_back(i);
         }
     }
+    if (playableIndices.empty()) {
+        ResolveTurnEffects();
+        return;
+    }
 
     int index = playableIndices[std::rand() % int(playableIndices.size())];
+    Lane lane = opponentHand[index].allowedLane;
     opponentPlayedIndex = int(opponentField.size());
     if (opponentHand[index].type == CardType::Decoy) {
         opponentPlayedIndex = std::rand() % int(opponentField.size());
+    } else if (lane == Lane::Any) {
+        lane = Lane(std::rand() % laneCount);
     }
 
-    PlaceCard(opponentHand, opponentField, index, opponentPlayedIndex, opponentWarHornPending);
+    PlaceCard(opponentHand, opponentField, index, opponentPlayedIndex, lane, opponentWarHornPending);
     ArrangeCards(opponentHand, opponentHandY);
-    ArrangeCards(opponentField, opponentFieldY, true);
+    ArrangeField(opponentField, false);
 
     opponentTurn = OpponentTurn::Moving;
 }
@@ -526,19 +604,20 @@ void m1::Tema1::ApplyWarHorn(Card& card, bool& warHornPending)
     }
 }
 
-void m1::Tema1::RemoveExhaustedCards(std::vector<Card>& cards, std::vector<Card>& usedCards, float y)
+void m1::Tema1::RemoveExhaustedCards(std::vector<Card>& cards, std::vector<Card>& usedCards, bool playerSide)
 {
     const int oldSize = int(cards.size());
 
     for (int i = oldSize - 1; i >= 0; i--) {
         if (cards[i].value == 0) {
             usedCards.push_back(cards[i]);
+            usedCards.back().lane = Lane::None;
             cards.erase(cards.begin() + i);
         }
     }
 
     if (int(cards.size()) != oldSize) {
-        ArrangeCards(cards, y, true);
+        ArrangeField(cards, playerSide);
     }
 }
 
@@ -646,8 +725,8 @@ void m1::Tema1::ResolveTurnEffects()
 
     playerPlayedIndex = -1;
     opponentPlayedIndex = -1;
-    RemoveExhaustedCards(playerField, playerUsedCards, playerFieldY);
-    RemoveExhaustedCards(opponentField, opponentUsedCards, opponentFieldY);
+    RemoveExhaustedCards(playerField, playerUsedCards, true);
+    RemoveExhaustedCards(opponentField, opponentUsedCards, false);
 
     opponentTurn = OpponentTurn::Idle;
 
@@ -729,16 +808,31 @@ void m1::Tema1::OnMouseBtnRelease(int mouseX, int mouseY, int button, int)
     selectedCardIndex = -1;
 
     glm::vec2 mouse;
-    if (!MouseToLogic(mouseX, mouseY, mouse) || !PointInRect(mouse, glm::vec2(centerX, playerFieldY), rowWidth, laneHeight)) {
+    if (!MouseToLogic(mouseX, mouseY, mouse)) {
+        return;
+    }
+
+    const Card& card = playerHand[handIndex];
+    Lane lane = Lane::None;
+    for (int i = 0; i < laneCount; i++) {
+        Lane candidate = Lane(i);
+        glm::vec2 center(centerX, GetLaneY(candidate, true));
+        if (PointInRect(mouse, center, rowWidth, laneHeight) && CanPlaceInLane(card, candidate, playerField)) {
+            lane = candidate;
+            break;
+        }
+    }
+    if (lane == Lane::None) {
         return;
     }
 
     int fieldIndex = int(playerField.size());
-    if (playerHand[handIndex].type == CardType::Decoy) {
+    if (card.type == CardType::Decoy) {
         // In caz de suprapunere aleg cartea desenata deasupra
         fieldIndex = -1;
         for (int i = int(playerField.size()) - 1; i >= 0; i--) {
-            if (PointInRect(mouse, playerField[i].position, cardWidth * boardCardScale, cardHeight * boardCardScale)) {
+            const Card& target = playerField[i];
+            if (target.lane == lane && PointInRect(mouse, target.position, cardWidth * boardCardScale, cardHeight * boardCardScale)) {
                 fieldIndex = i;
                 break;
             }
@@ -748,9 +842,9 @@ void m1::Tema1::OnMouseBtnRelease(int mouseX, int mouseY, int button, int)
         }
     }
 
-    PlaceCard(playerHand, playerField, handIndex, fieldIndex, playerWarHornPending);
+    PlaceCard(playerHand, playerField, handIndex, fieldIndex, lane, playerWarHornPending);
     ArrangeCards(playerHand, playerHandY);
-    ArrangeCards(playerField, playerFieldY, true);
+    ArrangeField(playerField, true);
 
     playerPlayedIndex = fieldIndex;
     opponentWaitTime = 0.0f;
@@ -785,8 +879,8 @@ void m1::Tema1::DrawBoard()
     float middleY = logicHeight / 2.0f;
     DrawPanel(centerX, middleY, 15.5f, 8.5f, gold * 0.55f, ink);
 
-    DrawSide(opponentHandY, opponentFieldY, 1.0f, opponentSideY, opponentHealth, opponentShield, opponentAccent);
-    DrawSide(playerHandY, playerFieldY, -1.0f, playerSideY, playerHealth, playerShield, playerAccent);
+    DrawSide(opponentHandY, false, opponentSideY, opponentHealth, opponentShield, opponentAccent);
+    DrawSide(playerHandY, true, playerSideY, playerHealth, playerShield, playerAccent);
 
     DrawRect(centerX, middleY, 14.8f, 0.035f, gold * 0.7f);
     DrawShape(square, centerX, middleY, 0.17f, 0.17f, gold, glm::radians(45.0f));
@@ -822,15 +916,22 @@ void m1::Tema1::DrawGameResult()
     DrawShape(triangle, centerX, y + direction * 0.065f, 0.32f, 0.19f, accent, angle);
 }
 
-void m1::Tema1::DrawSide(float handY, float fieldY, float laneDirection, float sideY, int health, int shield,
+void m1::Tema1::DrawSide(float handY, bool playerSide, float sideY, int health, int shield,
                         const glm::vec3& accent)
 {
     DrawRect(centerX, sideY, 15.1f, 4.0f, accent * 0.16f);
     DrawPanel(centerX, handY, rowWidth, 1.30f, accent * 0.44f, ink);
 
-    for (int i = 0; i < 3; i++) {
-        float y = fieldY + i * laneStep * laneDirection;
-        DrawPanel(centerX, y, rowWidth, laneHeight, accent * 0.58f, accent * (0.24f - i * 0.04f));
+    for (int i = 0; i < laneCount; i++) {
+        Lane lane = Lane(i);
+        float y = GetLaneY(lane, playerSide);
+        float border = 0.58f;
+        float fill = 0.24f - i * 0.04f;
+        if (playerSide && selectedCardIndex >= 0 && CanPlaceInLane(playerHand[selectedCardIndex], lane, playerField)) {
+            border = 0.85f;
+            fill += 0.10f;
+        }
+        DrawPanel(centerX, y, rowWidth, laneHeight, accent * border, accent * fill);
 
         for (int j = 0; j <= i; j++) {
             DrawRect(2.43f, y + (j - i * 0.5f) * 0.12f, 0.24f, 0.055f, accent);
