@@ -1,5 +1,7 @@
 # Progres Tema 1
 
+**Comportament curent după 12C.** Plasarea folosește toate cele trei lane-uri conform regulii fiecărei cărți. Scorch identifică ultima carte jucată prin indicele reținut la plasare, inclusiv la schimbul cu Momeala. Heal se aplică doar dacă ambii jucători au viață pozitivă după Damage. În absența unei înfrângeri la zero viață, partida se încheie când nicio parte nu mai are o mutare validă. Frost încă afectează toate lane-urile adverse.
+
 ## Etapa 1 — Scenă 2D independentă
 
 - Implementată pe ramura `feature/tema1`. Scena desenează un dreptunghi turcoaz într-un spațiu logic de 16 × 9.

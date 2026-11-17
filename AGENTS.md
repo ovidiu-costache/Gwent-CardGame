@@ -22,7 +22,7 @@ Regulile se aplică tuturor etapelor temei.
 
 Înainte de implementare:
 
-1. Citește secțiunile relevante din cerința oficială și din barem.
+1. Consultă secțiunile relevante din [cerințele oficiale și barem](docs/EGC_TEMA1_REQUIREMENTS.md) înainte de implementarea sau revizuirea unei etape.
 2. Consultă materialele laboratoarelor EGC relevante și implementările locale ale acestora.
 3. Identifică tehnicile predate care pot rezolva cerința. Preferă conceptele din laboratoarele EGC 1–5.
 4. Alege cea mai simplă soluție rezonabilă, în stilul descris mai sus.
@@ -34,6 +34,8 @@ După implementare:
 3. Verifică dacă modificările respectă preferințele de stil de mai sus.
 4. Rulează buildul Debug x64, testează funcționalitatea afectată și consemnează rezultatele reale în `PROGRESS.md`.
 5. Precizează ce cerințe sunt implementate parțial sau rămân de implementat.
+
+Prioritizează funcționarea corectă în jocul obișnuit, scenariile manuale relevante și testele automate țintite. Rulează teste de stres extinse doar când există un motiv concret.
 
 Dacă ai nevoie de o tehnică neacoperită la laborator, explică de ce este necesară și preferă o variantă mai simplă când există.
 
@@ -48,6 +50,6 @@ Dacă ai nevoie de o tehnică neacoperită la laborator, explică de ce este nec
 
 ## Git
 
-- Lucrează pe ramura `feature/tema1`. Lasă `main` intactă și evită merge-urile.
+- Ramura activă este stabilită de etapa aprobată. Pentru etapele avansate curente de lane-uri, lucrează pe `feature/gwent-lanes`. Păstrează stabilă ramura `feature/tema1`, lasă `main` intactă și evită merge-urile.
 - Păstrează fișierele frameworkului și implementările laboratoarelor.
 - Cere aprobare explicită pentru fiecare commit și pentru fiecare push. Finalizarea unei etape nu reprezintă aprobare pentru niciuna dintre acțiuni.
