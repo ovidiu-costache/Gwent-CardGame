@@ -1,6 +1,6 @@
 # Progres Tema 1
 
-**Comportament curent după 12C.** Plasarea folosește toate cele trei lane-uri conform regulii fiecărei cărți. Scorch identifică ultima carte jucată prin indicele reținut la plasare, inclusiv la schimbul cu Momeala. Heal se aplică doar dacă ambii jucători au viață pozitivă după Damage. În absența unei înfrângeri la zero viață, partida se încheie când nicio parte nu mai are o mutare validă. Frost încă afectează toate lane-urile adverse.
+**Comportament curent după 12D.** Plasarea folosește toate cele trei lane-uri conform regulii fiecărei cărți. Scorch identifică ultima carte jucată prin indicele reținut la plasare, inclusiv la schimbul cu Momeala. Heal se aplică doar dacă ambii jucători au viață pozitivă după Damage. În absența unei înfrângeri la zero viață, partida se încheie când nicio parte nu mai are o mutare validă. Frost, Fog și Rain afectează fiecare doar rândul advers corespunzător, respectiv Melee, Ranged și Siege. Clear Weather suspendă toate cele trei efecte pentru ambele părți în tura în care se activează.
 
 ## Etapa 1 — Scenă 2D independentă
 
@@ -175,7 +175,13 @@
 
 ## Etapa 12D — Vreme pe lane-uri (5p)
 
-- Rămân de implementat Fog pentru Ranged, Rain pentru Siege și aplicarea fiecărui efect de vreme pe rândul său, inclusiv Frost pe Melee.
+- Frost se plasează pe Melee, Fog pe Ranged și Rain pe Siege. `GetAllowedLane()` oferă rândul permis pentru evidențiere, validarea plasării și alegerea adversarului. Fog are fundal gri și trei linii orizontale. Rain are fundal indigo și trei linii oblice. Ambele simboluri folosesc rombul cărților temporare și primitivele deja folosite pentru celelalte cărți.
+- După Scorch și Spy, se activează Clear Weather pentru ambele părți. Un Clear activ suspendă întreaga fază Frost/Fog/Rain în tura respectivă și consumă 1 V. Cărțile de vreme suspendate își păstrează V.
+- `UseLaneWeatherCards()` consumă 1 V din fiecare Frost, Fog sau Rain activ și numără câte activări sunt pe fiecare rând, inclusiv dacă rândul advers e gol. `ResolveTurnEffects()` strânge totalurile pentru ambele părți înainte de a scădea valorile. Fiecare activare reduce cu 1 V toate cărțile adverse de pe același rând, inclusiv alte cărți de vreme. Valorile se opresc la zero. După vreme urmează Medic, War Horn, Shield, Damage și Heal. Cărțile cu V = 0 trec în teancul de cărți folosite la finalul turei.
+- Fiecare pachet păstrează 10 cărți și include toate cele patru tipuri de vreme. Fog și Rain pornesc la V = 2. În pachetul jucătorului înlocuiesc Scorch și Medic, iar în cel advers înlocuiesc Momeala și War Horn. Toate tipurile anterioare apar în continuare în cele două pachete luate împreună.
+- Buildul Debug x64 a trecut cu `cmake --build build --config Debug -- /p:PostBuildEventUseInBuild=false`, folosind joncțiunile existente. `dumpbin` a confirmat x64. Verificarea de sintaxă cu GCC în modul C++11 și `git diff --check` au trecut. Cele șase fișiere cu modificări locale din Lab 6 și Lab 7 au păstrat aceleași hashuri SHA-256.
+- În OpenGL 3.3 la 960 × 540, testul cu callbackuri GLFW simulate a verificat cele trei drop-uri valide și șase drop-uri respinse, evidențierea rândului corect, revenirea în mână, plasarea automată adversă, deplasarea cu spatele vizibil și întoarcerea cărții înainte de aplicarea efectelor. Scenariile controlate au verificat reducerile doar pe rândul vizat, activările simultane pe ambele părți, cumularea pe același rând, Clear jucat de oricare parte și reluarea efectelor după expirare, consumul propriu de V, eliminarea la zero și recentrarea.
+- Au trecut și scenariile de regresie pentru Scorch, Spy, War Horn, Medic, Momeală, Shield, Damage, Heal și remiză. Citirea pixelilor a confirmat culorile și simbolurile Fog și Rain, iar apăsarea simulată a tastei **R** în timpul rotației adverse a refăcut tabla și a redistribuit câte zece cărți. Testarea cu mouse și tastatură fizice rămâne pentru revizuire.
 
 ## Cerințe de bază (150p)
 
@@ -194,7 +200,7 @@ Ordinea oficială este **Scorch → Spion → Clear Weather → Frost Weather �
 ## Avansate (75p) și bonusuri
 
 - [x] **Etapele 12B–12C · Tablă și plasare pe lane-uri (20p)** — Melee, Ranged și Siege în fiecare jumătate, cu evidențiere la drag, validarea plasării și alegerea rândului advers.
-- [ ] **Etapa 12D · Vreme specifică lane-ului (5p)** — Frost pentru Melee, Fog pentru Ranged și Rain pentru Siege.
+- [x] **Etapa 12D · Vreme specifică lane-ului (5p)** — Frost pentru Melee, Fog pentru Ranged și Rain pentru Siege.
 - [x] **Etapa 10 · Temporarele suplimentare (10p)** — Spion și War Horn.
 - [x] **Etapa 11 · Medic și Momeală (10p)** — Recuperare din teancul propriu și schimb cu o carte proprie de pe tablă.
 - [ ] **Lideri (15p) și selecție (5p)** — Meniu cu forme distincte, evidențiere prin contur mărit și al doilea clic pentru pornire. Liderul advers este aleator. Abilitatea se activează prin clic o dată pe meci, apoi liderul devine gri.

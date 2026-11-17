@@ -14,7 +14,7 @@ namespace m1
      private:
         enum class CardType
         {
-            Damage, Heal, Shield, Scorch, FrostWeather, ClearWeather, Spy, WarHorn, Medic, Decoy
+            Damage, Heal, Shield, Scorch, FrostWeather, ClearWeather, Spy, WarHorn, Medic, Decoy, FogWeather, RainWeather
         };
 
         enum class Lane
@@ -81,6 +81,8 @@ namespace m1
         bool ApplySpy(std::vector<Card>& cards, std::vector<Card>& hand, std::vector<Card>& targetHand, int targetCount);
         void ApplyMedic(const Card* card, std::vector<Card>& usedCards, std::vector<Card>& hand, float deckY, float handY);
         int UseTemporaryCards(std::vector<Card>& cards, CardType type);
+        static bool IsLaneWeather(CardType type);
+        void UseLaneWeatherCards(std::vector<Card>& cards, int weatherCounts[]);
         void ApplyWarHorn(Card& card, bool& warHornPending);
         void RemoveExhaustedCards(std::vector<Card>& cards, std::vector<Card>& usedCards, bool playerSide);
         int SumCardValues(const std::vector<Card>& cards, CardType type) const;

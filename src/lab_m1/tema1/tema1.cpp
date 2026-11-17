@@ -275,9 +275,9 @@ void m1::Tema1::UpdateDealing(float deltaTimeSeconds)
 
     static const Card playerDeck[initialHandSize] = {
         { CardType::Damage, 5 }, { CardType::Heal, 3 },
-        { CardType::Shield, 4 }, { CardType::Scorch, 2 },
-        { CardType::FrostWeather, 3 }, { CardType::ClearWeather, 1 },
-        { CardType::Decoy, 2 }, { CardType::Medic, 1 },
+        { CardType::Shield, 4 }, { CardType::FrostWeather, 3 },
+        { CardType::FogWeather, 2 }, { CardType::RainWeather, 2 },
+        { CardType::ClearWeather, 1 }, { CardType::Decoy, 2 },
         { CardType::Spy, 1 }, { CardType::WarHorn, 1 }
     };
 
@@ -286,7 +286,7 @@ void m1::Tema1::UpdateDealing(float deltaTimeSeconds)
         { CardType::Heal, 2 }, { CardType::FrostWeather, 1 },
         { CardType::Medic, 1 }, { CardType::ClearWeather, 2 },
         { CardType::Spy, 1 }, { CardType::Scorch, 3 },
-        { CardType::Decoy, 2 }, { CardType::WarHorn, 1 }
+        { CardType::FogWeather, 2 }, { CardType::RainWeather, 2 }
     };
 
     DealCard(playerHand, playerDeck[cardsDealt], playerSideY, playerHandY);
@@ -318,10 +318,10 @@ m1::Tema1::Lane m1::Tema1::GetAllowedLane(CardType type)
     if (type == CardType::Damage || type == CardType::FrostWeather) {
         return Lane::Melee;
     }
-    if (type == CardType::Heal) {
+    if (type == CardType::Heal || type == CardType::FogWeather) {
         return Lane::Ranged;
     }
-    if (type == CardType::Shield) {
+    if (type == CardType::Shield || type == CardType::RainWeather) {
         return Lane::Siege;
     }
     if (type == CardType::Decoy) {
@@ -596,6 +596,21 @@ int m1::Tema1::UseTemporaryCards(std::vector<Card>& cards, CardType type)
     return count;
 }
 
+bool m1::Tema1::IsLaneWeather(CardType type)
+{
+    return type == CardType::FrostWeather || type == CardType::FogWeather || type == CardType::RainWeather;
+}
+
+void m1::Tema1::UseLaneWeatherCards(std::vector<Card>& cards, int weatherCounts[])
+{
+    for (Card& card : cards) {
+        if (IsLaneWeather(card.type) && card.value > 0 && !card.effectCanceled) {
+            card.value--;
+            weatherCounts[int(card.lane)]++;
+        }
+    }
+}
+
 void m1::Tema1::ApplyWarHorn(Card& card, bool& warHornPending)
 {
     if (warHornPending) {
@@ -683,15 +698,17 @@ void m1::Tema1::ResolveTurnEffects()
     int opponentClear = UseTemporaryCards(opponentField, CardType::ClearWeather);
 
     if (playerClear == 0 && opponentClear == 0) {
-        // Numar ambele efecte de inghet inainte de a reduce valorile adverse
-        int playerFrost = UseTemporaryCards(playerField, CardType::FrostWeather);
-        int opponentFrost = UseTemporaryCards(opponentField, CardType::FrostWeather);
+        // Numar efectele pe rand pentru ambele parti inainte de a reduce valorile adverse
+        int playerWeather[laneCount] = {};
+        int opponentWeather[laneCount] = {};
+        UseLaneWeatherCards(playerField, playerWeather);
+        UseLaneWeatherCards(opponentField, opponentWeather);
 
         for (Card& card : playerField) {
-            card.value = std::max(0, card.value - opponentFrost);
+            card.value = std::max(0, card.value - opponentWeather[int(card.lane)]);
         }
         for (Card& card : opponentField) {
-            card.value = std::max(0, card.value - playerFrost);
+            card.value = std::max(0, card.value - playerWeather[int(card.lane)]);
         }
     }
 
@@ -1065,6 +1082,14 @@ void m1::Tema1::DrawCardFace(const Card& card, float x, float y)
             body = glm::vec3(0.95f, 0.95f, 1.00f);
             break;
 
+        case CardType::FogWeather:
+            body = glm::vec3(0.60f, 0.65f, 0.65f);
+            break;
+
+        case CardType::RainWeather:
+            body = glm::vec3(0.45f, 0.45f, 0.80f);
+            break;
+
         case CardType::ClearWeather:
             body = glm::vec3(0.95f, 0.75f, 0.25f);
             break;
@@ -1090,7 +1115,7 @@ void m1::Tema1::DrawCardFace(const Card& card, float x, float y)
 
     float badgeSize;
     float angle;
-    if (card.type == CardType::Scorch || card.type == CardType::FrostWeather || card.type == CardType::ClearWeather
+    if (IsLaneWeather(card.type) || card.type == CardType::Scorch || card.type == CardType::ClearWeather
         || card.type == CardType::Spy || card.type == CardType::WarHorn || card.type == CardType::Medic
         || card.type == CardType::Decoy) {
         badgeSize = 0.46f;
@@ -1164,6 +1189,18 @@ void m1::Tema1::DrawCardSymbol(CardType type, float x, float y)
         case CardType::FrostWeather:
             for (int i = 0; i < 3; i++) {
                 DrawShape(square, x, y, 0.36f, 0.042f, ivory, glm::radians(60.0f * i));
+            }
+            break;
+
+        case CardType::FogWeather:
+            DrawRect(x, y + 0.09f, 0.23f, 0.045f, ivory);
+            DrawRect(x, y, 0.35f, 0.045f, ivory);
+            DrawRect(x, y - 0.09f, 0.23f, 0.045f, ivory);
+            break;
+
+        case CardType::RainWeather:
+            for (int i = 0; i < 3; i++) {
+                DrawShape(square, x + (i - 1) * 0.11f, y + (1 - i) * 0.035f, 0.042f, 0.19f, ivory, glm::radians(-25.0f));
             }
             break;
 
