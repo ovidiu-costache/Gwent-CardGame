@@ -92,7 +92,7 @@ namespace m1
         static int GetEffectValue(const Card& card, Lane boostedLane);
         bool ApplyScorch(std::vector<Card>& cards, int targetValue, Lane boostedLane);
         bool ApplySpy(std::vector<Card>& cards, std::vector<Card>& hand, std::vector<Card>& targetHand, int targetCount);
-        void ApplyMedic(const Card* card, std::vector<Card>& usedCards, std::vector<Card>& hand, float deckY, float handY);
+        void ApplyMedic(Card* card, std::vector<Card>& usedCards, std::vector<Card>& hand, float deckY, float handY);
         int UseTemporaryCards(std::vector<Card>& cards, CardType type);
         static bool IsLaneWeather(CardType type);
         void UseLaneWeatherCards(std::vector<Card>& cards, int weatherCounts[]);

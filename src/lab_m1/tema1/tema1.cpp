@@ -744,7 +744,7 @@ bool m1::Tema1::ApplySpy(std::vector<Card>& cards, std::vector<Card>& hand, std:
     return stolen;
 }
 
-void m1::Tema1::ApplyMedic(const Card* card, std::vector<Card>& usedCards, std::vector<Card>& hand, float deckY, float handY)
+void m1::Tema1::ApplyMedic(Card* card, std::vector<Card>& usedCards, std::vector<Card>& hand, float deckY, float handY)
 {
     if (!card || card->type != CardType::Medic || card->value == 0 || card->effectCanceled) {
         return;
@@ -768,6 +768,7 @@ void m1::Tema1::ApplyMedic(const Card* card, std::vector<Card>& usedCards, std::
     recovered.value = recovered.initialValue;
     recovered.recoveredByMedic = true;
     DealCard(hand, recovered, deckY, handY);
+    card->value--;
 }
 
 int m1::Tema1::UseTemporaryCards(std::vector<Card>& cards, CardType type)
@@ -965,14 +966,12 @@ void m1::Tema1::CheckRoundOver()
         roundResult = GameResult::Draw;
     }
 
-    if (playerCrystals == 0 || opponentCrystals == 0 || roundNumber == maxRounds) {
-        if (playerCrystals > opponentCrystals) {
-            matchResult = GameResult::PlayerWon;
-        } else if (opponentCrystals > playerCrystals) {
-            matchResult = GameResult::OpponentWon;
-        } else {
-            matchResult = GameResult::Draw;
-        }
+    if (opponentCrystals == 0) {
+        matchResult = GameResult::PlayerWon;
+    } else if (playerCrystals == 0) {
+        matchResult = GameResult::OpponentWon;
+    } else if (roundNumber == maxRounds) {
+        matchResult = GameResult::Draw;
     }
 
     UpdateMatchTitle();
