@@ -231,6 +231,13 @@ Plasarea folosește toate cele trei lane-uri conform regulii fiecărei cărți. 
 - Au trecut regresiile pentru liderul folosit între runde, Scorch cu Momeală, Clear Weather și revenirea Frost, plasările pe lane-uri, deplasarea și rotația adversarului și restartul cu **R**, inclusiv în timpul animațiilor. Un meci complet cu pachetele reale a durat 15 ture.
 - Buildul Debug x64 (`cmake --build build --config Debug -- /p:PostBuildEventUseInBuild=false`), confirmarea x64 cu `dumpbin`, verificarea sintaxei C++11 și `git diff --check` au trecut. Cele șase fișiere modificate local din Lab 6 și Lab 7 au păstrat aceleași hashuri SHA-256.
 
+## Revizuire finală de lizibilitate și aspect
+
+- Am păstrat constantele și antetul aprobate. În sursă am explicat pașii mai greu de urmărit și am redus ornamentele tablei, ale spatelui cărților și ale meniului liderilor.
+- Buildul Debug x64 a trecut într-un director separat după ce executabilul din buildul obișnuit a fost blocat la linkare. Testul OpenGL cu intrare simulată a trecut la 960 × 540 și 720 × 650, inclusiv un meci complet, plasările valide și invalide, animația adversarului și afișarea rezultatului. Verificarea pixelilor a confirmat evidențierea liderului, spatele simplificat, marcajele cărților și indicatorii de final. `git diff --check` a trecut.
+
+- Am simplificat simbolurile Damage, Scorch, Clear Weather și Momeală și am accentuat lane-urile valide în timpul tragerii. Am restabilit cele trei titluri originale din `b26e5fe`. Buildul Debug x64, `git diff --check` și testul OpenGL cu intrare simulată au trecut. Testul a verificat cele 12 simboluri distincte, culorile lane-urilor valide și invalide, întoarcerea cărții adverse și un meci complet de 15 ture.
+
 ## Cerințe de bază (150p)
 
 Versiunea Gwent de bază este implementată integral.
