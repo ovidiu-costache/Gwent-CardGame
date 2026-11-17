@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <string>
 #include <utility>
 
 namespace
@@ -26,6 +27,12 @@ namespace
     constexpr float playerSideY = 2.37f;
     constexpr float opponentSideY = logicHeight - playerSideY;
     constexpr float deckX = 14.77f;
+    constexpr float leaderTileSize = 1.70f;
+
+    glm::vec2 GetLeaderMenuPosition(int index)
+    {
+        return glm::vec2(centerX + (index - 2) * 2.25f, logicHeight / 2.0f);
+    }
 
     constexpr int initialHandSize = 10;
     constexpr float dealInterval = 0.30f;
@@ -158,7 +165,7 @@ void m1::Tema1::Init()
     }, { 0, 1, 2 });
     AddMeshToList(triangle);
 
-    StartDealing();
+    ResetMatch();
 }
 
 void m1::Tema1::Update(float deltaTimeSeconds)
@@ -167,6 +174,28 @@ void m1::Tema1::Update(float deltaTimeSeconds)
     glfwGetFramebufferSize(glfwGetCurrentContext(), &width, &height);
 
     if (width <= 0 || height <= 0) {
+        return;
+    }
+
+    ClearScreen(glm::vec3(0.05f, 0.05f, 0.10f));
+    glViewport(0, 0, width, height);
+
+    // Centrez spatiul logic fara sa-l deformez
+    glm::vec2 offset;
+    float scale = GetViewportScale(width, height, offset);
+    glm::mat3 viewport = Translate(offset.x, offset.y) * Scale(scale, scale);
+    glm::mat4 projection = glm::ortho(0.0f, float(width), 0.0f, float(height)) * ToMat4(viewport);
+    const glm::mat4 view(1.0f);
+
+    colorShader->Use();
+    glUniformMatrix4fv(colorShader->loc_view_matrix, 1, GL_FALSE, glm::value_ptr(view));
+    glUniformMatrix4fv(colorShader->loc_projection_matrix, 1, GL_FALSE, glm::value_ptr(projection));
+
+    // Suprapun formele in ordinea desenarii
+    glDisable(GL_DEPTH_TEST);
+    if (opponentLeader == Leader::None) {
+        DrawLeaderMenu();
+        glEnable(GL_DEPTH_TEST);
         return;
     }
 
@@ -185,23 +214,6 @@ void m1::Tema1::Update(float deltaTimeSeconds)
 
     // Desenez cartile noi la pachet in primul cadru
     UpdateDealing(deltaTimeSeconds);
-
-    ClearScreen(glm::vec3(0.05f, 0.05f, 0.10f));
-    glViewport(0, 0, width, height);
-
-    // Centrez spatiul logic fara sa-l deformez
-    glm::vec2 offset;
-    float scale = GetViewportScale(width, height, offset);
-    glm::mat3 viewport = Translate(offset.x, offset.y) * Scale(scale, scale);
-    glm::mat4 projection = glm::ortho(0.0f, float(width), 0.0f, float(height)) * ToMat4(viewport);
-    const glm::mat4 view(1.0f);
-
-    colorShader->Use();
-    glUniformMatrix4fv(colorShader->loc_view_matrix, 1, GL_FALSE, glm::value_ptr(view));
-    glUniformMatrix4fv(colorShader->loc_projection_matrix, 1, GL_FALSE, glm::value_ptr(projection));
-
-    // Suprapun formele in ordinea desenarii
-    glDisable(GL_DEPTH_TEST);
     DrawBoard();
 
     int opponentCardIndex = -1;
@@ -228,8 +240,11 @@ void m1::Tema1::Update(float deltaTimeSeconds)
     glEnable(GL_DEPTH_TEST);
 }
 
-void m1::Tema1::StartDealing()
+void m1::Tema1::ResetMatch()
 {
+    playerLeader = Leader::None;
+    opponentLeader = Leader::None;
+
     gameResult = GameResult::InProgress;
     playerPlayedIndex = -1;
     opponentPlayedIndex = -1;
@@ -259,7 +274,30 @@ void m1::Tema1::StartDealing()
     dealTime = 0.0f;
     dealingComplete = false;
 
-    glfwSetWindowTitle(glfwGetCurrentContext(), "Tema 1 - Gwent");
+    glfwSetWindowTitle(glfwGetCurrentContext(), "Tema 1 - Gwent | Alege un lider | Doua clicuri pe aceeasi forma pentru start");
+}
+
+void m1::Tema1::SelectLeader(const glm::vec2& mouse)
+{
+    for (int i = 0; i < int(Leader::None); i++) {
+        if (!PointInRect(mouse, GetLeaderMenuPosition(i), leaderTileSize, leaderTileSize)) {
+            continue;
+        }
+
+        Leader leader = Leader(i);
+        if (playerLeader == leader) {
+            opponentLeader = Leader(std::rand() % int(Leader::None));
+            glfwSetWindowTitle(glfwGetCurrentContext(), "Tema 1 - Gwent");
+        } else {
+            playerLeader = leader;
+            static const char* const names[] = { "Triunghi", "Patrat", "Romb", "Cruce", "Hexagon" };
+            std::string title = "Tema 1 - Gwent | Lider ales: ";
+            title += names[i];
+            title += " | Clic pe acelasi lider pentru start";
+            glfwSetWindowTitle(glfwGetCurrentContext(), title.c_str());
+        }
+        return;
+    }
 }
 
 void m1::Tema1::UpdateDealing(float deltaTimeSeconds)
@@ -777,19 +815,27 @@ void m1::Tema1::CheckGameOver()
 void m1::Tema1::OnKeyPress(int key, int)
 {
     if (key == GLFW_KEY_R) {
-        StartDealing();
+        ResetMatch();
     }
 }
 
 void m1::Tema1::OnMouseBtnPress(int mouseX, int mouseY, int button, int)
 {
-    if (!IS_BIT_SET(button, GLFW_MOUSE_BUTTON_LEFT) || !dealingComplete || gameResult != GameResult::InProgress
-        || selectedCardIndex >= 0 || opponentTurn != OpponentTurn::Idle) {
+    if (!IS_BIT_SET(button, GLFW_MOUSE_BUTTON_LEFT)) {
         return;
     }
 
     glm::vec2 mouse;
     if (!MouseToLogic(mouseX, mouseY, mouse)) {
+        return;
+    }
+
+    if (opponentLeader == Leader::None) {
+        SelectLeader(mouse);
+        return;
+    }
+
+    if (!dealingComplete || gameResult != GameResult::InProgress || selectedCardIndex >= 0 || opponentTurn != OpponentTurn::Idle) {
         return;
     }
 
@@ -891,6 +937,51 @@ void m1::Tema1::DrawPanel(float x, float y, float width, float height,
     DrawRect(x, y, width - 0.06f, height - 0.06f, fill);
 }
 
+void m1::Tema1::DrawLeaderMenu()
+{
+    DrawPanel(centerX, logicHeight / 2.0f, 11.4f, 2.55f, gold * 0.55f, ink);
+
+    for (int i = 0; i < int(Leader::None); i++) {
+        glm::vec2 position = GetLeaderMenuPosition(i);
+        DrawPanel(position.x, position.y, leaderTileSize, leaderTileSize, gold, ink);
+        DrawLeader(Leader(i), position.x, position.y, 1.10f);
+    }
+}
+
+void m1::Tema1::DrawLeader(Leader leader, float x, float y, float size)
+{
+    switch (leader) {
+        case Leader::Triangle:
+            DrawShape(triangle, x, y, size, size, opponentAccent);
+            break;
+
+        case Leader::Square:
+            DrawRect(x, y, size, size, playerAccent);
+            break;
+
+        case Leader::Diamond:
+            DrawShape(square, x, y, size * 0.70f, size * 0.70f, gold, glm::radians(45.0f));
+            break;
+
+        case Leader::Cross:
+            DrawRect(x, y, size, size * 0.36f, glm::vec3(0.45f, 0.65f, 0.90f));
+            DrawRect(x, y, size * 0.36f, size, glm::vec3(0.45f, 0.65f, 0.90f));
+            break;
+
+        case Leader::Hexagon:
+        {
+            const glm::vec3 color(0.75f, 0.50f, 0.80f);
+            DrawRect(x, y, size, size * 0.50f, color);
+            DrawShape(triangle, x, y + size * 0.375f, size, size * 0.25f, color);
+            DrawShape(triangle, x, y - size * 0.375f, size, size * 0.25f, color, glm::radians(180.0f));
+            break;
+        }
+
+        case Leader::None:
+            break;
+    }
+}
+
 void m1::Tema1::DrawBoard()
 {
     float middleY = logicHeight / 2.0f;
@@ -983,6 +1074,13 @@ void m1::Tema1::DrawSide(float handY, bool playerSide, float sideY, int health, 
 
     DrawPanel(deckX, sideY, 1.34f, 1.64f, accent * 0.42f, ink);
     DrawDeck(deckX, sideY);
+
+    Leader leader = opponentLeader;
+    if (playerSide) {
+        leader = playerLeader;
+    }
+    DrawPanel(deckX, handY, 1.34f, 1.10f, accent * 0.42f, ink);
+    DrawLeader(leader, deckX, handY, 0.74f);
 }
 
 void m1::Tema1::DrawCardRow(const std::vector<Card>& cards, bool faceUp, float scale, int skippedIndex)

@@ -12,6 +12,11 @@ namespace m1
         void Init() override;
 
      private:
+        enum class Leader
+        {
+            Triangle, Square, Diamond, Cross, Hexagon, None
+        };
+
         enum class CardType
         {
             Damage, Heal, Shield, Scorch, FrostWeather, ClearWeather, Spy, WarHorn, Medic, Decoy, FogWeather, RainWeather
@@ -58,7 +63,8 @@ namespace m1
         void OnMouseMove(int mouseX, int mouseY, int deltaX, int deltaY) override;
         void OnMouseBtnRelease(int mouseX, int mouseY, int button, int mods) override;
 
-        void StartDealing();
+        void ResetMatch();
+        void SelectLeader(const glm::vec2& mouse);
         void UpdateDealing(float deltaTimeSeconds);
         void DealCard(std::vector<Card>& hand, Card card, float deckY, float handY);
 
@@ -93,6 +99,8 @@ namespace m1
         void DrawPanel(float x, float y, float width, float height,
                        const glm::vec3& border, const glm::vec3& fill);
 
+        void DrawLeaderMenu();
+        void DrawLeader(Leader leader, float x, float y, float size);
         void DrawBoard();
         void DrawGameResult();
         void DrawSide(float handY, bool playerSide, float sideY, int health, int shield, const glm::vec3& accent);
@@ -109,6 +117,9 @@ namespace m1
         Mesh* triangle;
         Shader* colorShader;
         GLint colorLocation;
+
+        Leader playerLeader = Leader::None;
+        Leader opponentLeader = Leader::None;
 
         std::vector<Card> playerHand;
         std::vector<Card> opponentHand;

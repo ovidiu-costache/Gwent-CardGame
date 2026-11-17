@@ -1,6 +1,8 @@
 # Progres Tema 1
 
-**Comportament curent după 12D.** Plasarea folosește toate cele trei lane-uri conform regulii fiecărei cărți. Scorch identifică ultima carte jucată prin indicele reținut la plasare, inclusiv la schimbul cu Momeala. Heal se aplică doar dacă ambii jucători au viață pozitivă după Damage. În absența unei înfrângeri la zero viață, partida se încheie când nicio parte nu mai are o mutare validă. Frost, Fog și Rain afectează fiecare doar rândul advers corespunzător, respectiv Melee, Ranged și Siege. Clear Weather suspendă toate cele trei efecte pentru ambele părți în tura în care se activează.
+**Comportament curent după 13A.** Jocul începe în meniul cu cinci lideri. Al doilea clic pe același lider pornește împărțirea a câte zece cărți, iar **R** revine la meniu pentru o nouă alegere.
+
+Plasarea folosește toate cele trei lane-uri conform regulii fiecărei cărți. Scorch identifică ultima carte jucată prin indicele reținut la plasare, inclusiv la schimbul cu Momeala. Heal se aplică doar dacă ambii jucători au viață pozitivă după Damage. În absența unei înfrângeri la zero viață, partida se încheie când nicio parte nu mai are o mutare validă. Frost, Fog și Rain afectează fiecare doar rândul advers corespunzător, respectiv Melee, Ranged și Siege. Clear Weather suspendă toate cele trei efecte pentru ambele părți în tura în care se activează.
 
 ## Etapa 1 — Scenă 2D independentă
 
@@ -183,6 +185,14 @@
 - În OpenGL 3.3 la 960 × 540, testul cu callbackuri GLFW simulate a verificat cele trei drop-uri valide și șase drop-uri respinse, evidențierea rândului corect, revenirea în mână, plasarea automată adversă, deplasarea cu spatele vizibil și întoarcerea cărții înainte de aplicarea efectelor. Scenariile controlate au verificat reducerile doar pe rândul vizat, activările simultane pe ambele părți, cumularea pe același rând, Clear jucat de oricare parte și reluarea efectelor după expirare, consumul propriu de V, eliminarea la zero și recentrarea.
 - Au trecut și scenariile de regresie pentru Scorch, Spy, War Horn, Medic, Momeală, Shield, Damage, Heal și remiză. Citirea pixelilor a confirmat culorile și simbolurile Fog și Rain, iar apăsarea simulată a tastei **R** în timpul rotației adverse a refăcut tabla și a redistribuit câte zece cărți. Testarea cu mouse și tastatură fizice rămâne pentru revizuire.
 
+## Etapa 13A — Alegerea și afișarea liderilor
+
+- `DrawLeaderMenu()` afișează un triunghi, un pătrat, un romb, o cruce și un hexagon. `DrawLeader()` reutilizează mesh-urile de pătrat și triunghi, cu translație, rotație și scalare ca în Lab 3. `DrawSide()` desenează liderul propriu în dreapta jos și liderul advers în dreapta sus, lângă pachete.
+- `SelectLeader()` verifică clicul stâng în dreptunghiul din jurul formei. Primul clic reține alegerea și scrie numele formei în titlul ferestrei. Un clic pe altă formă schimbă alegerea. Clicul repetat pe aceeași formă atribuie adversarului un lider aleator dintre cei cinci și pornește împărțirea existentă. `ResetMatch()` revine la meniu la pornire și la **R**, cu ambii lideri și starea partidei resetați.
+- Buildul Debug x64 a trecut cu `cmake --build build --config Debug -- /p:PostBuildEventUseInBuild=false`, folosind joncțiunile de resurse existente. `dumpbin` a confirmat x64. Verificarea de sintaxă GCC în modul C++11 și `git diff --check` au trecut. Cele șase fișiere modificate local din Lab 6 și Lab 7 au păstrat aceleași hashuri SHA-256.
+- La 960 × 540, testul OpenGL 3.3 cu callbackuri GLFW simulate a verificat cele cinci opțiuni, schimbarea selecției, ignorarea clicului drept și a clicului în afara opțiunilor, confirmarea și împărțirea animată a 10 cărți per jucător. Au trecut revenirea după drop invalid, plasarea Damage în Melee, mutarea și flipul advers, efectele de Damage și restartul din meniu și după o tură.
+- La 720 × 650, testul a verificat din nou selecția, confirmarea și împărțirea, plus restartul în timpul împărțirii și al flipului. Cele două seed-uri controlate au dat lideri adverși diferiți. Citirea framebufferului a confirmat meniul înainte de împărțire și afișarea ambilor lideri de la începutul împărțirii și după o tură. Testarea cu mouse și tastatură fizice rămâne pentru revizuire.
+
 ## Cerințe de bază (150p)
 
 Versiunea Gwent de bază este implementată integral.
@@ -193,7 +203,7 @@ Versiunea Gwent de bază este implementată integral.
 - [x] **Etapa 5 · Drag & drop (35p)** — Test dreptunghiular la clic stâng pe o carte din mână și la eliberare. Cartea urmărește cursorul la mișcarea mouse-ului și se desenează deasupra scenei. Drop-ul valid pe un rând propriu o plasează și declanșează aranjarea. Drop-ul invalid o readuce animat la poziția inițială.
 - [x] **Etapa 6 · Adversarul (5p)** — După plasarea validă, alege aleator o carte din mână și o plasează pe jumătatea proprie, întâi cu spatele vizibil. Tura adversarului se încheie la finalul rotației.
 - [x] **Etapele 7–8 · Efecte și UI (50p)** — Efectele Scorch, Clear Weather și Frost Weather se aplică înaintea Shield, Damage și Heal, după ambele plasări și finalul rotației. Viața și scutul sunt afișate separat. Temporarele își consumă V la activare, cărțile cu V = 0 sunt eliminate, iar rândurile se rearanjează.
-- [x] **Etapa 9 · Finalul (5p)** — După efectele turei, jocul se oprește la viață zero sau când ambele mâini sunt goale. Câștigă viața rămasă mai mare, iar două vieți egale dau remiză. Rezultatul este vizibil pe tabla finală, iar **R** începe o partidă nouă.
+- [x] **Etapa 9 · Finalul (5p)** — După efectele turei, jocul se oprește la viață zero sau când ambele mâini sunt goale. Câștigă viața rămasă mai mare, iar două vieți egale dau remiză. Rezultatul este vizibil pe tabla finală, iar **R** revine la meniul de lideri pentru o partidă nouă.
 
 Ordinea oficială este **Scorch → Spion → Clear Weather → Frost Weather → War Horn → Shield → Damage → Heal**. În jocul de bază se parcurg fazele tipurilor alese, păstrându-le ordinea.
 
@@ -203,7 +213,9 @@ Ordinea oficială este **Scorch → Spion → Clear Weather → Frost Weather �
 - [x] **Etapa 12D · Vreme specifică lane-ului (5p)** — Frost pentru Melee, Fog pentru Ranged și Rain pentru Siege.
 - [x] **Etapa 10 · Temporarele suplimentare (10p)** — Spion și War Horn.
 - [x] **Etapa 11 · Medic și Momeală (10p)** — Recuperare din teancul propriu și schimb cu o carte proprie de pe tablă.
-- [ ] **Lideri (15p) și selecție (5p)** — Meniu cu forme distincte, evidențiere prin contur mărit și al doilea clic pentru pornire. Liderul advers este aleator. Abilitatea se activează prin clic o dată pe meci, apoi liderul devine gri.
+- [x] **Etapa 13A · Alegerea și afișarea liderilor** — Cinci forme în meniu, al doilea clic pentru pornire și lider advers ales aleator. Ambii lideri sunt vizibili lângă tablă.
+- [ ] **Etapa 13B · Abilități** — Cerința de lideri (15p) rămâne parțială până la activarea abilității prin clic o dată pe meci și afișarea liderului folosit în gri.
+- [ ] **Etapa 14 · Evidențierea selecției (5p)** — Forma selectată se desenează încă o dată în spate, mărită și într-o culoare de evidențiere.
 - [ ] **Runde (10p)** — Două victorii din cel mult trei runde, cu două cristale per jucător. Viața se resetează, tabla se golește, mâinile se păstrează. Zece cărți la început și câte una nouă în rundele 2 și 3.
 
 Exemplele de bonus Gwent sunt construirea pachetului într-un meniu și alegerea inteligentă a mutării adverse. Rămân în afara planului de bază.
