@@ -1,6 +1,6 @@
 # Progres Tema 1
 
-**Comportament curent după 13B.** Jocul începe în meniul cu cinci lideri. Al doilea clic pe același lider pornește împărțirea a câte zece cărți. În meci, clicul pe liderul propriu folosește o dată abilitatea lui. **R** revine la meniu pentru o nouă alegere.
+**Comportament curent după 14.** Jocul începe în meniul cu cinci lideri. Primul clic evidențiază liderul ales cu o formă albastră mărită. Al doilea clic pe același lider pornește împărțirea a câte zece cărți. În meci, clicul pe liderul propriu folosește o dată abilitatea lui. **R** revine la meniu pentru o nouă alegere.
 
 Plasarea folosește toate cele trei lane-uri conform regulii fiecărei cărți. Scorch identifică ultima carte jucată prin indicele reținut la plasare, inclusiv la schimbul cu Momeala. Heal se aplică doar dacă ambii jucători au viață pozitivă după Damage. În absența unei înfrângeri la zero viață, partida se încheie când nicio parte nu mai are o mutare validă. Frost, Fog și Rain afectează fiecare doar rândul advers corespunzător, respectiv Melee, Ranged și Siege. Clear Weather suspendă toate cele trei efecte pentru ambele părți în tura în care se activează.
 
@@ -204,6 +204,12 @@ Plasarea folosește toate cele trei lane-uri conform regulii fiecărei cărți. 
 - Buildul Debug x64 a trecut cu `cmake --build build --config Debug -- /p:PostBuildEventUseInBuild=false`, folosind joncțiunile existente. `dumpbin` a confirmat x64. Verificarea GCC în modul C++11 și `git diff --check` au trecut. Cele șase fișiere modificate local din Lab 6 și Lab 7 au aceleași hashuri SHA-256.
 - Testul OpenGL 3.3 la 960 × 540 a folosit callbackuri GLFW simulate, citirea pixelilor și câteva configurații controlate de cărți. A confirmat 10 cărți per jucător, mutarea și flipul advers, culoarea gri a liderului folosit, blocarea clicurilor în fazele nepermise și resetarea cu **R**. Au trecut suspendarea și revenirea tuturor tipurilor de vreme, consumul Clear Weather, dezvăluirea pentru 3, 2 și 0 cărți și revenirea la spate, dublarea Melee cu Scorch și uzura de vreme, eliminarea la egalitate și recentrarea, precum și dublarea temporară a două cărți pe Siege cumulată cu War Horn. Verificarea cu mouse și tastatură fizice rămâne pentru revizuire.
 
+## Etapa 14 — Evidențierea liderului selectat (5p)
+
+- `DrawLeaderMenu()` compară fiecare opțiune cu `playerLeader`. Pentru opțiunea aleasă, `DrawLeader()` desenează mai întâi forma albastră la scara 1,15 în jurul aceluiași centru, apoi forma originală la dimensiunea și culoarea obișnuite. Se folosesc aceleași mesh-uri și matrici de translație, rotație și scalare ca în Lab 3. `DrawSide()` alege culoarea obișnuită sau gri pentru liderul folosit în meci.
+- Buildul Debug x64 a trecut cu `cmake --build build --config Debug -- /p:PostBuildEventUseInBuild=false`, folosind joncțiunile existente. `dumpbin` a confirmat x64. Verificarea de sintaxă GCC în modul C++11 și `git diff --check` au trecut. Cele șase fișiere modificate local din Lab 6 și Lab 7 au aceleași hashuri SHA-256.
+- În OpenGL 3.3 la 960 × 540 și 720 × 650, testul cu callbackuri GLFW simulate a verificat lipsa evidențierii înainte de selecție, trecerea ei de la o formă la alta, confirmarea cu al doilea clic și revenirea cu **R** atât din meniu, cât și din meci. Pixelii au confirmat că doar opțiunea aleasă primește forma albastră și că forma originală rămâne în față. Am inspectat vizual capturile celor cinci forme. Au trecut distribuirea a 10 cărți per jucător și afișarea în gri a liderului propriu după activarea abilității. Verificarea cu mouse și tastatură fizice rămâne pentru revizuire.
+
 ## Cerințe de bază (150p)
 
 Versiunea Gwent de bază este implementată integral.
@@ -226,7 +232,7 @@ Ordinea oficială este **Scorch → Spion → Clear Weather → Frost Weather �
 - [x] **Etapa 11 · Medic și Momeală (10p)** — Recuperare din teancul propriu și schimb cu o carte proprie de pe tablă.
 - [x] **Etapa 13A · Alegerea și afișarea liderilor** — Cinci forme în meniu, al doilea clic pentru pornire și lider advers ales aleator. Ambii lideri sunt vizibili lângă tablă.
 - [x] **Etapa 13B · Abilități** — Completează cerința de lideri (15p) cu cinci abilități, activare prin clic o dată pe meci și formă gri după utilizare.
-- [ ] **Etapa 14 · Evidențierea selecției (5p)** — Forma selectată se desenează încă o dată în spate, mărită și într-o culoare de evidențiere.
+- [x] **Etapa 14 · Evidențierea selecției (5p)** — Forma selectată se desenează în fața unei copii albastre mărite de 1,15 ori.
 - [ ] **Runde (10p)** — Două victorii din cel mult trei runde, cu două cristale per jucător. Viața se resetează, tabla se golește, mâinile se păstrează. Zece cărți la început și câte una nouă în rundele 2 și 3.
 
 Exemplele de bonus Gwent sunt construirea pachetului într-un meniu și alegerea inteligentă a mutării adverse. Rămân în afara planului de bază.

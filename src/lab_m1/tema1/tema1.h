@@ -104,7 +104,7 @@ namespace m1
                        const glm::vec3& border, const glm::vec3& fill);
 
         void DrawLeaderMenu();
-        void DrawLeader(Leader leader, float x, float y, float size, bool used = false);
+        void DrawLeader(Leader leader, float x, float y, float size, const glm::vec3& color);
         void DrawBoard();
         void DrawGameResult();
         void DrawSide(float handY, bool playerSide, float sideY, int health, int shield, const glm::vec3& accent);

@@ -49,6 +49,10 @@ namespace
     const glm::vec3 gold(0.65f, 0.55f, 0.30f);
     const glm::vec3 playerAccent(0.35f, 0.75f, 0.65f);
     const glm::vec3 opponentAccent(0.80f, 0.45f, 0.35f);
+    const glm::vec3 leaderColors[] = {
+        opponentAccent, playerAccent, gold,
+        glm::vec3(0.45f, 0.65f, 0.90f), glm::vec3(0.75f, 0.50f, 0.80f)
+    };
 
     // Valorile pe coloane
     glm::mat3 Translate(float x, float y)
@@ -1049,30 +1053,25 @@ void m1::Tema1::DrawPanel(float x, float y, float width, float height,
 
 void m1::Tema1::DrawLeaderMenu()
 {
+    const float leaderSize = 1.10f;
+    const float highlightScale = 1.15f;
+    const glm::vec3 highlightColor(0.10f, 0.40f, 1.00f);
+
     DrawPanel(centerX, logicHeight / 2.0f, 11.4f, 2.55f, gold * 0.55f, ink);
 
     for (int i = 0; i < int(Leader::None); i++) {
+        Leader leader = Leader(i);
         glm::vec2 position = GetLeaderMenuPosition(i);
         DrawPanel(position.x, position.y, leaderTileSize, leaderTileSize, gold, ink);
-        DrawLeader(Leader(i), position.x, position.y, 1.10f);
+        if (leader == playerLeader) {
+            DrawLeader(leader, position.x, position.y, leaderSize * highlightScale, highlightColor);
+        }
+        DrawLeader(leader, position.x, position.y, leaderSize, leaderColors[i]);
     }
 }
 
-void m1::Tema1::DrawLeader(Leader leader, float x, float y, float size, bool used)
+void m1::Tema1::DrawLeader(Leader leader, float x, float y, float size, const glm::vec3& color)
 {
-    if (leader == Leader::None) {
-        return;
-    }
-
-    static const glm::vec3 colors[] = {
-        opponentAccent, playerAccent, gold,
-        glm::vec3(0.45f, 0.65f, 0.90f), glm::vec3(0.75f, 0.50f, 0.80f)
-    };
-    glm::vec3 color = colors[int(leader)];
-    if (used) {
-        color = glm::vec3(0.50f, 0.50f, 0.50f);
-    }
-
     switch (leader) {
         case Leader::Triangle:
             DrawShape(triangle, x, y, size, size, color);
@@ -1200,7 +1199,13 @@ void m1::Tema1::DrawSide(float handY, bool playerSide, float sideY, int health, 
         leader = playerLeader;
     }
     DrawPanel(deckX, handY, leaderPanelWidth, leaderPanelHeight, accent * 0.42f, ink);
-    DrawLeader(leader, deckX, handY, 0.74f, playerSide && playerLeaderUsed);
+    if (leader != Leader::None) {
+        glm::vec3 color = leaderColors[int(leader)];
+        if (playerSide && playerLeaderUsed) {
+            color = glm::vec3(0.50f, 0.50f, 0.50f);
+        }
+        DrawLeader(leader, deckX, handY, 0.74f, color);
+    }
 }
 
 void m1::Tema1::DrawCardRow(const std::vector<Card>& cards, bool faceUp, float scale, int skippedIndex)
