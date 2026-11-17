@@ -65,6 +65,9 @@ namespace m1
 
         void ResetMatch();
         void SelectLeader(const glm::vec2& mouse);
+        void ActivatePlayerLeader();
+        bool RevealOpponentCards();
+        bool DestroyStrongestEnemyMelee();
         void UpdateDealing(float deltaTimeSeconds);
         void DealCard(std::vector<Card>& hand, Card card, float deckY, float handY);
 
@@ -83,7 +86,8 @@ namespace m1
 
         void ResolveTurnEffects();
         void CheckGameOver();
-        bool ApplyScorch(std::vector<Card>& cards, int targetValue);
+        static int GetEffectValue(const Card& card, Lane boostedLane);
+        bool ApplyScorch(std::vector<Card>& cards, int targetValue, Lane boostedLane);
         bool ApplySpy(std::vector<Card>& cards, std::vector<Card>& hand, std::vector<Card>& targetHand, int targetCount);
         void ApplyMedic(const Card* card, std::vector<Card>& usedCards, std::vector<Card>& hand, float deckY, float handY);
         int UseTemporaryCards(std::vector<Card>& cards, CardType type);
@@ -91,7 +95,7 @@ namespace m1
         void UseLaneWeatherCards(std::vector<Card>& cards, int weatherCounts[]);
         void ApplyWarHorn(Card& card, bool& warHornPending);
         void RemoveExhaustedCards(std::vector<Card>& cards, std::vector<Card>& usedCards, bool playerSide);
-        int SumCardValues(const std::vector<Card>& cards, CardType type) const;
+        int SumCardValues(const std::vector<Card>& cards, CardType type, Lane boostedLane) const;
 
         void DrawShape(Mesh* mesh, float x, float y, float width, float height,
                        const glm::vec3& color, float angle = 0.0f);
@@ -100,13 +104,14 @@ namespace m1
                        const glm::vec3& border, const glm::vec3& fill);
 
         void DrawLeaderMenu();
-        void DrawLeader(Leader leader, float x, float y, float size);
+        void DrawLeader(Leader leader, float x, float y, float size, bool used = false);
         void DrawBoard();
         void DrawGameResult();
         void DrawSide(float handY, bool playerSide, float sideY, int health, int shield, const glm::vec3& accent);
 
         void DrawCardRow(const std::vector<Card>& cards, bool faceUp, float scale, int skippedIndex = -1);
         void DrawCard(const Card& card, bool faceUp, float scale);
+        void DrawOpponentHand();
         void DrawOpponentCard();
         void DrawDeck(float x, float y);
         void DrawCardBack(float x, float y);
@@ -120,6 +125,10 @@ namespace m1
 
         Leader playerLeader = Leader::None;
         Leader opponentLeader = Leader::None;
+        bool playerLeaderUsed = false;
+        Leader pendingLeaderEffect = Leader::None;
+        std::vector<int> revealedOpponentCards;
+        float revealTime = 0.0f;
 
         std::vector<Card> playerHand;
         std::vector<Card> opponentHand;

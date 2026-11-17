@@ -1,6 +1,6 @@
 # Progres Tema 1
 
-**Comportament curent după 13A.** Jocul începe în meniul cu cinci lideri. Al doilea clic pe același lider pornește împărțirea a câte zece cărți, iar **R** revine la meniu pentru o nouă alegere.
+**Comportament curent după 13B.** Jocul începe în meniul cu cinci lideri. Al doilea clic pe același lider pornește împărțirea a câte zece cărți. În meci, clicul pe liderul propriu folosește o dată abilitatea lui. **R** revine la meniu pentru o nouă alegere.
 
 Plasarea folosește toate cele trei lane-uri conform regulii fiecărei cărți. Scorch identifică ultima carte jucată prin indicele reținut la plasare, inclusiv la schimbul cu Momeala. Heal se aplică doar dacă ambii jucători au viață pozitivă după Damage. În absența unei înfrângeri la zero viață, partida se încheie când nicio parte nu mai are o mutare validă. Frost, Fog și Rain afectează fiecare doar rândul advers corespunzător, respectiv Melee, Ranged și Siege. Clear Weather suspendă toate cele trei efecte pentru ambele părți în tura în care se activează.
 
@@ -193,6 +193,17 @@ Plasarea folosește toate cele trei lane-uri conform regulii fiecărei cărți. 
 - La 960 × 540, testul OpenGL 3.3 cu callbackuri GLFW simulate a verificat cele cinci opțiuni, schimbarea selecției, ignorarea clicului drept și a clicului în afara opțiunilor, confirmarea și împărțirea animată a 10 cărți per jucător. Au trecut revenirea după drop invalid, plasarea Damage în Melee, mutarea și flipul advers, efectele de Damage și restartul din meniu și după o tură.
 - La 720 × 650, testul a verificat din nou selecția, confirmarea și împărțirea, plus restartul în timpul împărțirii și al flipului. Cele două seed-uri controlate au dat lideri adverși diferiți. Citirea framebufferului a confirmat meniul înainte de împărțire și afișarea ambilor lideri de la începutul împărțirii și după o tură. Testarea cu mouse și tastatură fizice rămâne pentru revizuire.
 
+## Etapa 13B — Abilitățile liderilor
+
+- Interpretare pentru Foltest pe Siege, stabilită înainte de implementare. La următoarea rezolvare, toate cărțile din Siege propriu contribuie cu V × 2, inclusiv cartea plasată în acea tură. Se folosește același factor ca la War Horn. Bonusul de lider durează o singură rezolvare și nu schimbă V stocat. Cartea War Horn își păstrează dublarea următoarei cărți jucate, care se poate combina cu bonusul temporar.
+- `OnMouseBtnPress()` folosește dreptunghiul vizibil al liderului propriu și acceptă clic stâng după împărțire, când jucătorul poate interacționa cu tabla. Împărțirea, tragerea unei cărți, așteptarea, deplasarea și flipul advers și finalul blochează activarea. `ActivatePlayerLeader()` marchează doar activările reușite. Forma proprie devine gri fără să își schimbe geometria, iar liderul advers rămâne colorat și pasiv. `playerLeaderUsed` se resetează doar în `ResetMatch()`, pentru a putea fi păstrat între rundele viitoare.
+- Triunghiul (Foltest) sare peste Frost, Fog și Rain pentru ambele părți la următoarea rezolvare. Se folosește aceeași condiție care testează Clear Weather. Cărțile Clear Weather active își consumă V ca de obicei. Vremea suspendată își păstrează V, iar efectele revin în tura următoare.
+- Pătratul (Emhyr) alege fără repetare până la trei indici din mâna adversă. `DrawOpponentHand()` folosește același `DrawCard()` pentru fețe și spate. Fețele rămân vizibile timp de patru secunde sau până când adversarul joacă o carte ori începe rezolvarea efectelor, dacă aceasta are loc mai devreme. Mâna adversă goală nu consumă abilitatea.
+- Rombul (Eredin) dublează V pe ambele rânduri Melee la următoarea rezolvare. `GetEffectValue()` citește V × 2 pentru comparația Scorch și contribuțiile Shield, Damage și Heal pe rândul afectat. Vremea și consumul cărților temporare modifică în continuare V stocat, iar bonusul se aplică valorii de la faza curentă. O carte ajunsă la zero rămâne epuizată. Aceeași formulă se folosește pentru hexagon pe Siege propriu. Triunghiul, rombul și hexagonul se consumă la clic și se pot pregăti chiar dacă momentan nu sunt cărți pe rândurile vizate.
+- Crucea (Francesca) are efect imediat. `DestroyStrongestEnemyMelee()` caută cel mai mare V pozitiv pe Melee advers și alege prima carte din ordinea rândului la egalitate. Îi pune V la zero și folosește `RemoveExhaustedCards()` pentru teancul folosit și recentrare. Fără o țintă validă, abilitatea rămâne disponibilă.
+- Buildul Debug x64 a trecut cu `cmake --build build --config Debug -- /p:PostBuildEventUseInBuild=false`, folosind joncțiunile existente. `dumpbin` a confirmat x64. Verificarea GCC în modul C++11 și `git diff --check` au trecut. Cele șase fișiere modificate local din Lab 6 și Lab 7 au aceleași hashuri SHA-256.
+- Testul OpenGL 3.3 la 960 × 540 a folosit callbackuri GLFW simulate, citirea pixelilor și câteva configurații controlate de cărți. A confirmat 10 cărți per jucător, mutarea și flipul advers, culoarea gri a liderului folosit, blocarea clicurilor în fazele nepermise și resetarea cu **R**. Au trecut suspendarea și revenirea tuturor tipurilor de vreme, consumul Clear Weather, dezvăluirea pentru 3, 2 și 0 cărți și revenirea la spate, dublarea Melee cu Scorch și uzura de vreme, eliminarea la egalitate și recentrarea, precum și dublarea temporară a două cărți pe Siege cumulată cu War Horn. Verificarea cu mouse și tastatură fizice rămâne pentru revizuire.
+
 ## Cerințe de bază (150p)
 
 Versiunea Gwent de bază este implementată integral.
@@ -214,7 +225,7 @@ Ordinea oficială este **Scorch → Spion → Clear Weather → Frost Weather �
 - [x] **Etapa 10 · Temporarele suplimentare (10p)** — Spion și War Horn.
 - [x] **Etapa 11 · Medic și Momeală (10p)** — Recuperare din teancul propriu și schimb cu o carte proprie de pe tablă.
 - [x] **Etapa 13A · Alegerea și afișarea liderilor** — Cinci forme în meniu, al doilea clic pentru pornire și lider advers ales aleator. Ambii lideri sunt vizibili lângă tablă.
-- [ ] **Etapa 13B · Abilități** — Cerința de lideri (15p) rămâne parțială până la activarea abilității prin clic o dată pe meci și afișarea liderului folosit în gri.
+- [x] **Etapa 13B · Abilități** — Completează cerința de lideri (15p) cu cinci abilități, activare prin clic o dată pe meci și formă gri după utilizare.
 - [ ] **Etapa 14 · Evidențierea selecției (5p)** — Forma selectată se desenează încă o dată în spate, mărită și într-o culoare de evidențiere.
 - [ ] **Runde (10p)** — Două victorii din cel mult trei runde, cu două cristale per jucător. Viața se resetează, tabla se golește, mâinile se păstrează. Zece cărți la început și câte una nouă în rundele 2 și 3.
 
